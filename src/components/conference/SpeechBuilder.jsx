@@ -1,77 +1,28 @@
 import { useConferenceStore } from '../../store/conferenceStore'
 import { SPEECH_SIGNALS } from '../../data/speeches'
+import { BLOC_LABELS } from '../../utils/format'
 
-const BLOC_LABELS = {
-  renters: 'Renters',
-  homeowners: 'Homeowners',
-  public_sector: 'Public Sector',
-  business: 'Business',
-  under30: 'Under 30s',
-  rural: 'Rural'
-}
+const names = (ids) => ids.map((b) => BLOC_LABELS[b] ?? b).join(', ')
 
 export default function SpeechBuilder() {
-  const speechSignals = useConferenceStore((s) => s.speechSignals)
-  const selectSignal = useConferenceStore((s) => s.selectSignal)
-  const deselectSignal = useConferenceStore((s) => s.deselectSignal)
-  const deliverSpeech = useConferenceStore((s) => s.deliverSpeech)
-
-  const selected = speechSignals.map((id) => SPEECH_SIGNALS.find((s) => s.id === id)).filter(Boolean)
-
+  const { speechSignals, selectSignal, deselectSignal, deliverSpeech } = useConferenceStore()
+  const left = 3 - speechSignals.length
   return (
-    <div className="p-4 text-night-text">
-      <h2 className="text-sm font-semibold mb-2">Day Three: The Leader's Speech</h2>
-      <p className="text-xs text-night-sub mb-3">Choose three signals to anchor your speech.</p>
-
-      {selected.length > 0 && (
-        <div className="bg-night-sub/15 rounded p-2 mb-3 space-y-1">
-          {selected.map((sig) => (
-            <p key={sig.id} className="text-xs italic">"{sig.label}"</p>
-          ))}
-        </div>
-      )}
-
-      <div className="space-y-2 mb-3">
-        {SPEECH_SIGNALS.map((sig) => {
-          const isSelected = speechSignals.includes(sig.id)
+    <>
+      <h1>The leader's speech</h1>
+      <p>Pick the three things you want people to remember.</p>
+      <div className="signals">
+        {SPEECH_SIGNALS.map((s) => {
+          const on = speechSignals.includes(s.id)
           return (
-            <button
-              key={sig.id}
-              onClick={() => (isSelected ? deselectSignal(sig.id) : selectSignal(sig.id))}
-              disabled={!isSelected && speechSignals.length >= 3}
-              className={`w-full text-left text-xs px-3 py-2 rounded border ${
-                isSelected ? 'border-brand bg-brand/20' : 'border-night-sub/30 bg-night-sub/10'
-              } ${!isSelected && speechSignals.length >= 3 ? 'opacity-40' : ''}`}
-            >
-              <p className="font-semibold">{sig.label}</p>
-              <p className="text-night-sub mt-0.5">{sig.desc}</p>
-              <div className="flex gap-1 mt-1 flex-wrap">
-                {sig.pleases.map((b) => (
-                  <span key={b} className="text-[9px] bg-success/30 text-success px-1.5 py-0.5 rounded">
-                    +{BLOC_LABELS[b] ?? b}
-                  </span>
-                ))}
-                {sig.alienates.map((b) => (
-                  <span key={b} className="text-[9px] bg-danger/30 text-danger px-1.5 py-0.5 rounded">
-                    -{BLOC_LABELS[b] ?? b}
-                  </span>
-                ))}
-                <span className="text-[9px] bg-night-sub/30 px-1.5 py-0.5 rounded">{sig.pressVerdict}</span>
-              </div>
+            <button key={s.id} aria-pressed={on} disabled={!on && left === 0} onClick={() => (on ? deselectSignal(s.id) : selectSignal(s.id))}>
+              <b>{s.label}</b><span>{s.desc}</span>
+              <small>Pleases {names(s.pleases)}.{s.alienates.length > 0 && ` Annoys ${names(s.alienates)}.`} The press will call it {s.pressVerdict}.</small>
             </button>
           )
         })}
       </div>
-
-      <button
-        onClick={deliverSpeech}
-        disabled={speechSignals.length !== 3}
-        className={`w-full py-2 rounded text-sm font-semibold ${
-          speechSignals.length === 3 ? 'bg-brand text-white' : 'bg-night-sub/20 text-night-sub'
-        }`}
-      >
-        Deliver speech
-      </button>
-    </div>
+      <div className="sticky-action"><button className="btn light big wide" disabled={left > 0} onClick={deliverSpeech}>{left > 0 ? `Choose ${left} more` : 'Deliver the speech'}</button></div>
+    </>
   )
 }

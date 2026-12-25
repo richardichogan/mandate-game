@@ -4,41 +4,27 @@ import RebelCard from './RebelCard'
 import SpeechBuilder from './SpeechBuilder'
 import VoteResult from './VoteResult'
 
-const DAY_PILLS = [
-  { phases: ['intro', 'day1'], label: 'Day 1' },
-  { phases: ['day2_rebel'], label: 'Day 2' },
-  { phases: ['day3_speech'], label: 'Day 3' },
-  { phases: ['vote', 'result'], label: 'Vote' }
+const DAYS = [
+  { label: 'Opening', phases: ['intro', 'day1'] },
+  { label: 'Rebels', phases: ['day2_rebel', 'day2_outcome'] },
+  { label: 'Speech', phases: ['day3_speech'] },
+  { label: 'Vote', phases: ['vote', 'result'] }
 ]
 
 export default function ConferenceOverlay() {
   const open = useConferenceStore((s) => s.open)
   const phase = useConferenceStore((s) => s.phase)
-
+  const year = useConferenceStore((s) => s.year)
   if (!open) return null
-
+  const at = DAYS.findIndex((d) => d.phases.includes(phase))
   return (
-    <div className="fixed inset-0 bg-night z-50 flex justify-center">
-      <div className="w-full max-w-game flex flex-col h-full">
-        <div className="flex justify-center gap-2 py-3 border-b border-night-sub/30">
-          {DAY_PILLS.map((pill) => (
-            <span
-              key={pill.label}
-              className={`text-[10px] px-2 py-1 rounded-full ${
-                pill.phases.includes(phase) ? 'bg-brand text-white' : 'bg-night-sub/20 text-night-sub'
-              }`}
-            >
-              {pill.label}
-            </span>
-          ))}
-        </div>
-
-        <div className="flex-1 overflow-y-auto">
-          {(phase === 'intro' || phase === 'day1') && <DayIntro />}
-          {phase === 'day2_rebel' && <RebelCard />}
-          {phase === 'day3_speech' && <SpeechBuilder />}
-          {(phase === 'vote' || phase === 'result') && <VoteResult />}
-        </div>
+    <div className="conference" role="dialog" aria-modal="true" aria-label={`Party conference ${year}`}>
+      <div className="conference-inner">
+        <ol className="days">{DAYS.map((d, i) => <li key={d.label} className={i < at ? 'done' : i === at ? 'now' : undefined} aria-current={i === at ? 'step' : undefined}>{d.label}</li>)}</ol>
+        {at === 0 && <DayIntro />}
+        {at === 1 && <RebelCard />}
+        {at === 2 && <SpeechBuilder />}
+        {at === 3 && <VoteResult />}
       </div>
     </div>
   )

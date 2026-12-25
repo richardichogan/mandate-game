@@ -1,75 +1,65 @@
 import { useGameStore } from '../../store/gameStore'
 import EventCard from '../events/EventCard'
 import PMQCard from '../events/PMQCard'
-import WeeklyPlanPanel from './WeeklyPlanPanel'
+import ResultCard from '../events/ResultCard'
+import WeeklyPlan from './WeeklyPlan'
+import { Section } from '../ui/Bits'
+import { POLICY_AREAS } from '../../data/policies'
+import { comingUp, weeksText } from '../../utils/format'
 
-const EMPTY_ARR = []
-
-const LEAN_COLORS = {
-  'pro-government': '#A32D2D',
-  'pro-opposition': '#185FA5',
-  neutral: '#6B7280'
-}
+const LEAN = { 'pro-government': 'Backs the government', 'pro-opposition': 'Friendly to you', neutral: 'Neutral' }
 
 export default function BriefingTab() {
+  const G = useGameStore((s) => s.G)
   const pendingEvents = useGameStore((s) => s.pendingEvents)
   const outcomeLog = useGameStore((s) => s.outcomeLog)
   const resolveEvent = useGameStore((s) => s.resolveEvent)
-  const pressLog = useGameStore((s) => s.G?.pressLog ?? EMPTY_ARR)
+  const setTab = useGameStore((s) => s.setTab)
 
-  const realEvents = pendingEvents.filter((e) => e.id !== 'pmq_sentinel')
+  const events = pendingEvents.filter((e) => e.id !== 'pmq_sentinel')
   const hasPMQ = pendingEvents.some((e) => e.id === 'pmq_sentinel')
+  const pledges = POLICY_AREAS.filter((a) => G.policies[a.id]).length
+  const press = (G.pressLog ?? []).slice(-6).reverse()
+  const outcomes = outcomeLog.filter((o) => o.text).slice(-6).reverse()
 
   return (
-    <div className="p-3 space-y-4">
-      {pendingEvents.length > 0 && (
-        <div className="bg-warn/20 border border-warn text-warn text-xs rounded p-2 font-semibold">
-          Time is paused. Resolve the items below to continue.
+    <>
+      <ResultCard />
+      {hasPMQ && <PMQCard />}
+      {events.map((event) => (
+        <EventCard key={event.id} event={event} onChoice={(idx) => { resolveEvent(event.id, idx); window.scrollTo(0, 0) }} />
+      ))}
+
+      {pledges === 0 && pendingEvents.length === 0 && (
+        <div className="prompt">
+          <h2>You have no policies yet</h2>
+          <p>Voters move towards parties that stand for something. Start with one or two pledges.</p>
+          <button className="btn" onClick={() => setTab('policy')}>Choose a pledge</button>
         </div>
       )}
 
-      {hasPMQ && <PMQCard />}
+      <WeeklyPlan />
 
-      {realEvents.map((event) => (
-        <EventCard key={event.id} event={event} onChoice={(idx) => resolveEvent(event.id, idx)} />
-      ))}
+      <Section title="Coming up">
+        <ul className="agenda">
+          {comingUp(G).map((item) => <li key={item.label}><span>{item.label}</span><b>{item.about ? 'about ' : ''}{weeksText(item.weeks)}</b></li>)}
+        </ul>
+      </Section>
 
-      <WeeklyPlanPanel />
-
-      <div>
-        <h3 className="text-xs font-semibold text-gray-500 mb-2">Recent Outcomes</h3>
-        <div className="space-y-1.5">
-          {outcomeLog.slice(-6).reverse().map((entry, idx) => (
-            <p
-              key={idx}
-              className={`text-xs ${
-                entry.type === 'positive' ? 'text-success' : entry.type === 'negative' ? 'text-danger' : 'text-gray-500'
-              }`}
-            >
-              {entry.text}
-            </p>
+      <Section title="In the papers">
+        {press.length === 0 && <p className="empty">Nothing yet. Give them a week.</p>}
+        <ul className="papers">
+          {press.map((p, i) => (
+            <li key={i}><p>{p.headline}</p><span className={`outlet ${p.lean}`}>{p.outlet}<small>{LEAN[p.lean]}</small></span></li>
           ))}
-          {outcomeLog.length === 0 && <p className="text-xs text-gray-400">No outcomes yet.</p>}
-        </div>
-      </div>
+        </ul>
+      </Section>
 
-      <div>
-        <h3 className="text-xs font-semibold text-gray-500 mb-2">Press Coverage</h3>
-        <div className="space-y-1.5">
-          {pressLog.slice(-6).reverse().map((entry, idx) => (
-            <p key={idx} className="text-xs text-gray-600 flex items-start gap-1.5">
-              <span
-                className="shrink-0 px-1 py-0.5 rounded text-[10px] font-semibold text-white"
-                style={{ backgroundColor: LEAN_COLORS[entry.lean] ?? '#6B7280' }}
-              >
-                {entry.outlet}
-              </span>
-              <span>{entry.headline}</span>
-            </p>
-          ))}
-          {pressLog.length === 0 && <p className="text-xs text-gray-400">No press coverage yet.</p>}
-        </div>
-      </div>
-    </div>
+      {outcomes.length > 0 && (
+        <Section title="Your recent decisions">
+          <ul className="log">{outcomes.map((o, i) => <li key={i} className={o.type}>{o.text}</li>)}</ul>
+        </Section>
+      )}
+    </>
   )
 }

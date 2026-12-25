@@ -1,159 +1,69 @@
 import { useState } from 'react'
 import { useGameStore } from '../../store/gameStore'
 import { POLICY_AREAS } from '../../data/policies'
-import { PROJECT_TEMPLATES } from '../../data/projects'
+import { BLOC_LABELS } from '../../utils/format'
+import { Meter, Section, Segments } from '../ui/Bits'
+import Manifesto from './Manifesto'
+import Projects from './Projects'
 
-export default function PolicyTab() {
+const LEANS = { left: 'Leans left', centre: 'Centre ground', right: 'Leans right' }
+const topBlocs = (area) => Object.entries(area.blocs).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => BLOC_LABELS[k] ?? k)
+
+function Pledges() {
   const G = useGameStore((s) => s.G)
   const choosePolicy = useGameStore((s) => s.choosePolicy)
-  const proposeProject = useGameStore((s) => s.proposeProject)
-  const abandonProject = useGameStore((s) => s.abandonProject)
   const [openArea, setOpenArea] = useState(null)
-  const [projectsOpen, setProjectsOpen] = useState(false)
-
-  if (!G) return null
+  const done = POLICY_AREAS.filter((a) => G.policies[a.id]).length
 
   return (
-    <div className="p-3 space-y-3">
-      <div className={`text-xs rounded p-2 font-semibold ${G.inPower ? 'bg-success/15 text-success' : 'bg-brand/15 text-brand'}`}>
-        {G.inPower ? 'In Government — choose delivery plans' : 'In Opposition — choose manifesto stances'}
-      </div>
-
-      <div className="space-y-2">
-        {POLICY_AREAS.map((area) => {
-          const isOpen = openArea === area.id
-          const stances = G.inPower ? area.govStances : area.oppStances
-          const chosenId = G.policies[area.id]
-
-          return (
-            <div key={area.id} className="bg-white rounded-lg border border-surface-secondary overflow-hidden">
-              <button
-                onClick={() => setOpenArea(isOpen ? null : area.id)}
-                className="w-full flex justify-between items-center px-3 py-2 text-left"
-              >
-                <span className="text-sm font-medium">{area.label}</span>
-                <span className="text-xs text-gray-400">
-                  {chosenId ? stances.find((s) => s.id === chosenId)?.name ?? 'Set' : 'Not set'}
-                </span>
-              </button>
-              {isOpen && (
-                <div className="px-3 pb-3 space-y-2">
-                  {stances.map((stance) => (
-                    <button
-                      key={stance.id}
-                      onClick={() => choosePolicy(area.id, stance.id)}
-                      className={`w-full text-left text-xs p-2 rounded border ${
-                        chosenId === stance.id ? 'border-brand bg-brand/10' : 'border-surface-secondary'
-                      }`}
-                    >
-                      <p className="font-semibold">{stance.name}</p>
-                      <p className="text-gray-500 mt-0.5">{stance.desc}</p>
-                      {G.inPower ? (
-                        <p className="text-gray-400 mt-1">
-                          £{stance.cost}bn/yr · {stance.risk} risk · {stance.timeline}
-                        </p>
-                      ) : (
-                        <p className="text-gray-400 mt-1">{stance.lean}</p>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )
-        })}
-      </div>
-
-      <div className="bg-white rounded-lg border border-surface-secondary overflow-hidden">
-        <button
-          onClick={() => setProjectsOpen(!projectsOpen)}
-          className="w-full flex justify-between items-center px-3 py-2 text-left"
-        >
-          <span className="text-sm font-medium">National Projects</span>
-          <span className="text-xs text-gray-400">
-            {(G.projects ?? []).filter((p) => p.status === 'underway').length} underway
-          </span>
-        </button>
-        {projectsOpen && (
-          <div className="px-3 pb-3 space-y-3">
-            {(G.projects ?? []).filter((p) => p.status === 'underway').length > 0 && (
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-gray-500">Active</p>
-                {(G.projects ?? [])
-                  .filter((p) => p.status === 'underway')
-                  .map((p) => {
-                    const template = PROJECT_TEMPLATES.find((t) => t.id === p.templateId)
-                    if (!template) return null
-                    const totalWeeks = template.durationYears * 52
-                    const pct = Math.min(100, (p.weeksElapsed / totalWeeks) * 100)
-                    return (
-                      <div key={p.id} className="text-xs p-2 rounded border border-surface-secondary space-y-1">
-                        <p className="font-semibold">{template.name}</p>
-                        <div className="flex-1 h-2 bg-surface-secondary rounded">
-                          <div className="h-2 rounded bg-brand" style={{ width: `${pct}%` }} />
-                        </div>
-                        <p className="text-gray-400">
-                          {p.weeksElapsed}/{totalWeeks} weeks · £{p.totalSpent.toFixed(1)}bn spent of £{template.totalCost}bn
-                        </p>
-                        <button
-                          onClick={() => abandonProject(p.id)}
-                          className="text-xs text-danger font-semibold mt-1"
-                        >
-                          Abandon project
-                        </button>
-                      </div>
-                    )
-                  })}
-              </div>
-            )}
-            <div className="space-y-2">
-              <p className="text-xs font-semibold text-gray-500">Available</p>
-              {PROJECT_TEMPLATES.filter(
-                (t) => !(G.projects ?? []).some((p) => p.templateId === t.id && p.status === 'underway')
-              ).map((t) => (
-                <div key={t.id} className="text-xs p-2 rounded border border-surface-secondary">
-                  <p className="font-semibold">{t.name}</p>
-                  <p className="text-gray-500 mt-0.5">{t.desc}</p>
-                  <p className="text-gray-400 mt-1">
-                    £{t.totalCost}bn over {t.durationYears} years
-                  </p>
-                  <button
-                    onClick={() => proposeProject(t.id)}
-                    className="w-full mt-1 text-xs p-1.5 rounded border border-brand bg-brand/10 font-semibold"
-                  >
-                    Propose
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {G.inPower && (
-        <div>
-          <h3 className="text-xs font-semibold text-gray-500 mb-2">
-            Delivery Performance (Headroom: £{G.economy.headroom.toFixed(1)}bn)
-          </h3>
-          <div className="space-y-1.5">
-            {Object.entries(G.govPerformance).map(([areaId, score]) => {
-              const area = POLICY_AREAS.find((a) => a.id === areaId)
-              return (
-                <div key={areaId} className="flex items-center gap-2">
-                  <span className="text-xs w-20 truncate">{area?.label ?? areaId}</span>
-                  <div className="flex-1 h-2 bg-surface-secondary rounded">
-                    <div
-                      className={`h-2 rounded ${score < 40 ? 'bg-danger' : 'bg-success'}`}
-                      style={{ width: `${score}%` }}
-                    />
+    <>
+      <Section title={G.inPower ? 'Delivery plans' : 'Your pledges'} aside={`${done} of ${POLICY_AREAS.length} set`}>
+        <div className="areas">
+          {POLICY_AREAS.map((area) => {
+            const isOpen = openArea === area.id
+            const stances = G.inPower ? area.govStances : area.oppStances
+            const chosen = stances.find((s) => s.id === G.policies[area.id])
+            return (
+              <div key={area.id} className={`area${chosen ? ' set' : ''}`}>
+                <button className="area-head" aria-expanded={isOpen} onClick={() => setOpenArea(isOpen ? null : area.id)}>
+                  <span><b>{area.label}</b><small>{chosen?.name ?? `Matters most to ${topBlocs(area).join(' and ').toLowerCase()}`}</small></span>
+                  <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 4.5 7 9.5 12 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>
+                </button>
+                {isOpen && (
+                  <div className="stances">
+                    {stances.map((s) => (
+                      <button key={s.id} aria-pressed={chosen?.id === s.id} onClick={() => choosePolicy(area.id, s.id)}>
+                        <b>{s.name}</b>
+                        <span>{s.desc}</span>
+                        {G.inPower ? <small>£{s.cost}bn a year over {s.timeline}, {s.risk.toLowerCase()} risk</small> : <small className={`lean ${s.lean}`}><i />{LEANS[s.lean] ?? s.lean}</small>}
+                      </button>
+                    ))}
                   </div>
-                  <span className="text-xs w-8 text-right">{score.toFixed(0)}</span>
-                </div>
-              )
-            })}
-          </div>
+                )}
+              </div>
+            )
+          })}
         </div>
+      </Section>
+      {G.inPower && (
+        <Section title="Delivery" aside={`£${G.economy.headroom.toFixed(1)}bn headroom`}>
+          {Object.entries(G.govPerformance).map(([id, score]) => (
+            <Meter key={id} label={POLICY_AREAS.find((a) => a.id === id)?.label ?? id} value={score} color={score < 40 ? 'var(--down)' : 'var(--up)'} mark={40} />
+          ))}
+        </Section>
       )}
-    </div>
+    </>
+  )
+}
+
+export default function PolicyTab() {
+  const [view, setView] = useState('pledges')
+  return (
+    <>
+      <Segments label="Policy" value={view} onChange={setView} options={[{ id: 'pledges', label: 'Pledges' }, { id: 'manifesto', label: 'Manifesto' }, { id: 'projects', label: 'Projects' }]} />
+      {view === 'pledges' && <Pledges />}
+      {view === 'manifesto' && <Manifesto />}
+      {view === 'projects' && <Projects />}
+    </>
   )
 }

@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { applyEffect } from '../engine/effects'
 import { advanceEconomy, BOUNDS } from '../engine/economy'
-import { recalcPolls, driftPolls } from '../engine/polling'
+import { recalcPolls, driftPolls, alignBlocs } from '../engine/polling'
 import { useConferenceStore } from './conferenceStore'
 import { applyWeeklyPlan } from '../engine/marketingPlan'
 import { selectCandidate } from '../engine/candidates'
@@ -34,6 +34,7 @@ import { GOV_CAST, SUCCESSOR_NAMES } from '../data/cast'
 import { resolveCastEvent, reshuffle, interpolateCast, resolveStrategicResignation } from '../engine/cast'
 import { decideGovAction } from '../engine/govAI'
 import { computeLeadershipSecurity } from '../engine/leadership'
+import { PARTY_COLORS } from '../utils/partyColors'
 import { POLICY_AREAS } from '../data/policies'
 import { SHADOW_CABINET } from '../data/shadowCabinet'
 
@@ -185,7 +186,7 @@ function buildTvRoundEvent(show, areaLabel, format, roundIdx, totalRounds, weeks
     tag: format === 'audience' ? 'QUESTION TIME' : show.toUpperCase(),
     tagBg: '#378ADD',
     tagColor: '#ffffff',
-    title: `${show} — round ${roundIdx} of ${totalRounds}`,
+    title: `${show}: question ${roundIdx} of ${totalRounds}`,
     body: template.body(areaLabel, show),
     choices: template.choices.map((c) => ({
       ...c,
@@ -390,7 +391,6 @@ const LEADERSHIP_CONTEXTS = {
   }
 }
 
-const PARTY_COLOR_PALETTE = ['#185FA5', '#A32D2D', '#3B6D11', '#BA7517', '#378ADD', '#639922', '#6B3FA0', '#1B7A6E']
 
 function deriveInitials(name) {
   if (!name) return ''
@@ -551,10 +551,13 @@ function diffState(before, after) {
 function upgradeSave(G, pendingEvents = []) {
   if (!G) return G
   const electionPending = pendingEvents.some((e) => e.id?.startsWith('general_election_'))
+  const aligned = G.blocsAligned
+    ? {}
+    : { blocs: alignBlocs(G.blocs, G.polls), blocBase: alignBlocs(G.blocBase ?? G.blocs, G.pollBase ?? G.polls), lastBlocAvg: G.polls, blocsAligned: true }
   return {
     ...G,
+    ...aligned,
     running: false,
-    blocBase: G.blocBase ?? { ...G.blocs },
     pollBase: G.pollBase ?? G.polls,
     govPollBase: G.govPollBase ?? 38,
     trustBase: G.trustBase ?? G.trust,
@@ -620,12 +623,15 @@ export const useGameStore = create(
 
         // Section 11: persona / party branding.
         base.leaderName = options.leaderName || LEADER_NAMES_PLACEHOLDER
-        base.partyColor = options.partyColor || PARTY_COLOR_PALETTE[0]
+        base.partyColor = options.partyColor || PARTY_COLORS[0].hex
         base.leaderInitials = options.leaderInitials || deriveInitials(base.leaderName)
 
         // Section 7: seats model — seeded once, only perturbed by by-elections thereafter.
+        base.blocs = alignBlocs(base.blocs, base.polls)
         base.blocBase = { ...base.blocs }
+        base.lastBlocAvg = base.polls
         base.pollBase = base.polls
+        base.blocsAligned = true
         base.govPollBase = base.govPolls
         base.trustBase = base.trust
         base.moraleBase = base.partyMorale
@@ -1095,7 +1101,16 @@ export const useGameStore = create(
           }
         } else if (govAction === 'attack') {
           const cur = next
-          const headline = 'The government goes on the offensive, questioning the Opposition\'s economic competence and readiness for office.'
+          const attacks = [
+            `Ministers question whether ${cur.party} is ready for office.`,
+            `Chancellor claims ${cur.party} plans "do not add up".`,
+            `Government launches attack adverts against ${cur.party}.`,
+            `${cur.party} "all slogans, no sums", says Prime Minister.`,
+            `Cabinet fans out across the airwaves to attack ${cur.party}.`
+          ]
+          const lastLine = (cur.pressLog ?? []).slice(-8).map((x) => x.headline)
+          const fresh = attacks.filter((x) => !lastLine.includes(x))
+          const headline = (fresh.length ? fresh : attacks)[Math.floor(Math.random() * (fresh.length || attacks.length))]
           const updated = {
             ...cur,
             polls: clampPct(cur.polls - 0.4),
@@ -1466,8 +1481,8 @@ export const useGameStore = create(
               mpcWeek: 0
             }
             // Log the MPC decision regardless of outcome (hold/cut/hike).
-            const decision = rateDelta === 0 ? 'hold' : rateDelta > 0 ? 'hike' : 'cut'
-            const decisionMsg = `MPC decision: ${decision} by ${Math.abs(rateDelta).toFixed(2)}%, now ${newRate.toFixed(2)}%`
+            const verb = rateDelta === 0 ? 'holds' : rateDelta > 0 ? 'raises' : 'cuts'
+            const decisionMsg = `Bank of England ${verb} interest rates ${rateDelta === 0 ? 'at' : 'to'} ${newRate.toFixed(2)}%`
             updated.hansard = pushHansard(updated.hansard, {
               week: updated.weeksElapsed,
               year: updated.date.year,
@@ -1882,8 +1897,8 @@ export const useGameStore = create(
               newMps.push({ constituencyId: event.constituencyId, name: `MP for ${seatName}`, charisma: candidate.charisma, localPopularity: candidate.localPopularity, loyalty: candidate.loyalty, scandalRisk: candidate.scandalRisk })
             }
             const resultSummary = won
-              ? `By-election result: your party HOLDS ${seatName}.`
-              : `By-election result: ${seatName} is WON BY ${winnerName} — your party loses the seat.`
+              ? `By-election result: ${G.party} holds ${seatName}.`
+              : `By-election result: ${winnerName} takes ${seatName} from ${G.party}.`
             const newHansard = pushHansard(G.hansard, {
               week: G.weeksElapsed,
               year: G.date.year,

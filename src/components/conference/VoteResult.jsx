@@ -1,53 +1,25 @@
 import { useConferenceStore } from '../../store/conferenceStore'
 
+const VERDICTS = {
+  triumphant: 'A triumph. They are still on their feet.',
+  solid: 'Solid. You leave stronger than you arrived.',
+  shaky: 'Shaky. The bar was full of people counting numbers.',
+  disastrous: 'A disaster. Someone has already briefed the Sundays.'
+}
+
 export default function VoteResult() {
-  const phase = useConferenceStore((s) => s.phase)
-  const voteResult = useConferenceStore((s) => s.voteResult)
-  const overallVerdict = useConferenceStore((s) => s.overallVerdict)
-  const goToResult = useConferenceStore((s) => s.goToResult)
-  const finishConference = useConferenceStore((s) => s.finishConference)
-
+  const { voteResult, overallVerdict, finishConference } = useConferenceStore()
   if (!voteResult) return null
-
+  const { support, against, abstain } = voteResult
   return (
-    <div className="p-4 text-night-text">
-      <h2 className="text-sm font-semibold mb-3">Conference Vote</h2>
-
-      <div className="space-y-2 mb-4">
-        <div className="flex items-center gap-2">
-          <span className="text-xs w-16">Support</span>
-          <div className="flex-1 h-3 bg-night-sub/20 rounded">
-            <div className="h-3 bg-success rounded" style={{ width: `${voteResult.support}%` }} />
-          </div>
-          <span className="text-xs w-10 text-right">{voteResult.support.toFixed(0)}%</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-xs w-16">Against</span>
-          <div className="flex-1 h-3 bg-night-sub/20 rounded">
-            <div className="h-3 bg-danger rounded" style={{ width: `${voteResult.against}%` }} />
-          </div>
-          <span className="text-xs w-10 text-right">{voteResult.against.toFixed(0)}%</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-xs w-16">Abstain</span>
-          <div className="flex-1 h-3 bg-night-sub/20 rounded">
-            <div className="h-3 bg-night-sub rounded" style={{ width: `${voteResult.abstain}%` }} />
-          </div>
-          <span className="text-xs w-10 text-right">{voteResult.abstain.toFixed(0)}%</span>
-        </div>
+    <>
+      <h1>{Math.round(support)}% back you</h1>
+      <div className="vote" role="img" aria-label={`For ${Math.round(support)}%, against ${Math.round(against)}%, abstained ${Math.round(abstain)}%`}>
+        <span style={{ flexGrow: support, background: 'var(--party)' }} /><span style={{ flexGrow: abstain, opacity: 0.25 }} /><span style={{ flexGrow: against, opacity: 0.6 }} />
       </div>
-
-      <p className="text-sm font-semibold capitalize mb-4">Verdict: {overallVerdict}</p>
-
-      {phase === 'vote' ? (
-        <button onClick={goToResult} className="w-full py-2 rounded bg-brand text-white text-sm font-semibold">
-          Continue
-        </button>
-      ) : (
-        <button onClick={finishConference} className="w-full py-2 rounded bg-brand text-white text-sm font-semibold">
-          Close conference
-        </button>
-      )}
-    </div>
+      <ul className="vote-key"><li>For {Math.round(support)}%</li><li>Abstained {Math.round(abstain)}%</li><li>Against {Math.round(against)}%</li></ul>
+      <p className="motion">{VERDICTS[overallVerdict]}</p>
+      <button className="btn light big wide" onClick={finishConference}>Go home</button>
+    </>
   )
 }

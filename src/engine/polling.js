@@ -20,12 +20,20 @@ const BLOC_WEIGHTS = {
 const weightedAverage = (blocs) => BLOC_KEYS.reduce((sum, k) => sum + (blocs?.[k] ?? 0) * BLOC_WEIGHTS[k], 0)
 const pull = (value, anchor, rate) => value + (anchor - value) * rate
 
-// Carries any movement in the voter groups through to the headline poll. It adds nothing of
-// its own, so tapping the same button twice cannot farm support.
+// The voter groups must average out to the headline figure. Scales a set of groups to match it.
+export function alignBlocs(blocs, polls) {
+  const factor = polls / (weightedAverage(blocs) || 1)
+  return Object.fromEntries(Object.entries(blocs).map(([k, v]) => [k, clamp(v * factor, 0, 100)]))
+}
+
+// Keeps the headline poll and the voter groups in step after a decision. A change to one group
+// moves the headline by its weight; a change to the headline is shared across every group.
 export function recalcPolls(G) {
   const average = weightedAverage(G.blocs)
-  const previous = G.lastBlocAvg ?? average
-  return { polls: clamp(G.polls + (average - previous), 3, 55), lastBlocAvg: average }
+  const polls = clamp(G.polls + (average - (G.lastBlocAvg ?? average)), 3, 55)
+  const blocs = { ...G.blocs }
+  for (const k of BLOC_KEYS) blocs[k] = clamp((blocs[k] ?? 0) + (polls - average), 0, 100)
+  return { polls, blocs, lastBlocAvg: weightedAverage(blocs) }
 }
 
 // One week of public opinion. Everything here is pulled gently back towards an anchor:
@@ -55,9 +63,8 @@ export function driftPolls(G) {
   }
   for (const bill of Object.values(G.policyLifecycle ?? {})) if (bill?.status === 'stalled') drag += 0.1
 
-  const moved = recalcPolls({ ...G, blocs })
-  const anchor = pollBase + (weightedAverage(blocs) - weightedAverage(blocBase))
-  const polls = clamp(pull(moved.polls, anchor, 0.05) - drag, 3, 55)
+  const moved = recalcPolls({ ...G, polls: G.polls - drag, blocs })
+  const polls = moved.polls
 
   // The government is judged on the economy and loses some support to you as you rise.
   const mood = (economy.growth > 1.5 ? 3 : economy.growth < 0 ? -4 : -1) - (economy.inflation > 5 ? 3 : 0)
@@ -78,7 +85,7 @@ export function driftPolls(G) {
   return {
     polls,
     govPolls,
-    blocs,
+    blocs: moved.blocs,
     lastBlocAvg: moved.lastBlocAvg,
     stats,
     trust: settle(G.trust, G.trustBase ?? G.trust),

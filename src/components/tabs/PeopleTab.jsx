@@ -1,115 +1,70 @@
+import { useState } from 'react'
 import { useGameStore } from '../../store/gameStore'
 import { RELATIONS } from '../../data/relations'
+import { computeLeadershipSecurity } from '../../engine/leadership'
+import { money } from '../../utils/format'
+import { Avatar, Meter, Section, Segments } from '../ui/Bits'
 
-function deriveInitials(name) {
-  if (!name) return ''
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  if (parts.length === 0) return ''
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+function Person({ name, role, value, color, note }) {
+  return (
+    <li className="person">
+      <Avatar name={name} color={color} />
+      <div><b>{name}</b><small>{role}{note ? `. ${note}` : ''}</small></div>
+      <span className="track" aria-hidden="true"><span className="fill" style={{ width: `${value}%`, background: value < 35 ? 'var(--down)' : 'var(--green)' }} /></span>
+      <span className="num">{Math.round(value)}</span>
+    </li>
+  )
+}
+
+function Leader({ G }) {
+  const security = computeLeadershipSecurity(G)
+  return (
+    <>
+      <div className="leader">
+        <Avatar initials={G.leaderInitials} name={G.leaderName || G.party} color={G.partyColor} size={64} />
+        <div><h2>{G.leaderName || 'The leader'}</h2><p>{G.party}, {money(G.funds)} in the bank, {G.seatsActual?.player ?? 0} MPs</p></div>
+      </div>
+      <Section title="Your position">
+        <Meter label="Leadership security" value={security} mark={35} color={security < 35 ? 'var(--down)' : security < 45 ? 'var(--warn)' : 'var(--up)'} />
+        <p className="muted">{(G.weeksBelowThreshold ?? 0) > 0 ? `Below the line for ${G.weeksBelowThreshold} week${G.weeksBelowThreshold === 1 ? '' : 's'}. At four, your MPs move against you.` : 'Four weeks below the line and your MPs can force a leadership vote.'}</p>
+        <Meter label="Party morale" value={G.partyMorale ?? 60} />
+        <Meter label="Public trust" value={G.trust} />
+        <Meter label="Competence" value={G.competence} />
+      </Section>
+      <Section title="Skills">
+        {[['charisma', 'Charisma'], ['economics', 'Economics'], ['media', 'Media'], ['party', 'Party management'], ['vision', 'Vision']].map(([k, label]) => <Meter key={k} label={label} value={G.stats[k]} color={G.partyColor} />)}
+        <p className="muted">Skills fade slowly if you stop using them.</p>
+      </Section>
+    </>
+  )
+}
+
+function Record({ G }) {
+  const entries = [...(G.hansard ?? [])].reverse().slice(0, 60)
+  return (
+    <Section title="The record">
+      {entries.length === 0 && <p className="empty">Nothing on the record yet. Votes, Budgets and elections are listed here.</p>}
+      <ol className="record">{entries.map((e, i) => <li key={i}><time>{e.year}, week {e.week}</time><p>{e.summary}</p></li>)}</ol>
+    </Section>
+  )
 }
 
 export default function PeopleTab() {
   const G = useGameStore((s) => s.G)
-  if (!G) return null
-
+  const [view, setView] = useState('leader')
   return (
-    <div className="p-3 space-y-4">
-      {/* Player's own team */}
-      <div>
-        <h3 className="text-xs font-bold uppercase text-gray-600 mb-2">Your Team</h3>
-        <div className="space-y-2">
-          {RELATIONS.map((person) => {
-            const value = G.relations[person.key] ?? 50
-            return (
-              <div key={person.key} className="bg-white rounded p-3 border border-surface-secondary flex items-center gap-3">
-                <div
-                  className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
-                  style={{ background: person.bg, color: person.fg }}
-                >
-                  {person.initials}
-                </div>
-                <div className="flex-1">
-                  <p className="text-xs font-semibold">{person.name}</p>
-                  <p className="text-[10px] text-gray-400 mb-1">{person.role}</p>
-                  <div className="h-1.5 bg-surface-secondary rounded">
-                    <div className="h-1.5 bg-success rounded" style={{ width: `${value}%` }} />
-                  </div>
-                </div>
-                <span className="text-xs w-8 text-right">{value.toFixed(0)}</span>
-              </div>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* Shadow Cabinet section */}
-      {(G.shadowCabinet ?? []).length > 0 && (
-        <div>
-          <h3 className="text-xs font-bold uppercase text-gray-600 mb-2">Your Shadow Cabinet</h3>
-          <div className="space-y-2">
-            {(G.shadowCabinet ?? []).map((minister) => {
-              const initials = deriveInitials(minister.name)
-              const committed = (G.policies ?? {})[minister.areaId]
-              return (
-                <div key={minister.id} className="bg-white rounded p-3 border border-surface-secondary flex items-center gap-3">
-                  <div
-                    className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
-                    style={{ background: '#378ADD', color: '#ffffff' }}
-                  >
-                    {initials}
-                  </div>
-                  <div className="flex-1">
-                    <p className="text-xs font-semibold">{minister.name}</p>
-                    <p className="text-[10px] text-gray-400 mb-1">
-                      {minister.role}{!committed && ' · no pledge committed yet'}
-                    </p>
-                    <div className="h-1.5 bg-surface-secondary rounded">
-                      <div className="h-1.5 rounded" style={{ background: '#378ADD', width: `${minister.approval}%` }} />
-                    </div>
-                  </div>
-                  <span className="text-xs w-8 text-right">{minister.approval.toFixed(0)}</span>
-                </div>
-              )
-            })}
-          </div>
-        </div>
+    <>
+      <Segments label="Party" value={view} onChange={setView} options={[{ id: 'leader', label: 'You' }, { id: 'team', label: 'Your side' }, { id: 'gov', label: 'Their side' }, { id: 'record', label: 'Record' }]} />
+      {view === 'leader' && <Leader G={G} />}
+      {view === 'team' && (
+        <>
+          <Section title="Inner circle" aside="Relationship"><ul className="people">{RELATIONS.map((p) => <Person key={p.key} name={p.name} role={p.role} value={G.relations[p.key] ?? 50} color="#2f5d50" />)}</ul></Section>
+          <Section title="Rebels" aside="Loyalty"><ul className="people">{(G.rebels ?? []).map((r) => <Person key={r.key} name={r.name} role={r.role} value={r.loyalty} color="#7a4a1f" note={`${r.wing} wing`} />)}</ul></Section>
+          <Section title="Shadow Cabinet" aside="Approval"><ul className="people">{(G.shadowCabinet ?? []).map((m) => <Person key={m.id} name={m.name} role={m.role} value={m.approval} color={G.partyColor} note={G.policies[m.areaId] ? '' : 'No pledge to defend yet'} />)}</ul></Section>
+        </>
       )}
-
-      {/* Government cast section */}
-      {(G.govCast ?? []).length > 0 && (
-        <div>
-          <h3 className="text-xs font-bold uppercase text-gray-600 mb-2">The Government</h3>
-          <div className="space-y-2">
-            {(G.govCast ?? []).map((minister) => {
-              const initials = deriveInitials(minister.name)
-              // Distinguish government ministers with a red-ish background
-              const bg = '#8B0000'
-              const fg = '#ffffff'
-              return (
-                <div key={minister.id} className="bg-white rounded p-3 border border-surface-secondary flex items-center gap-3">
-                  <div
-                    className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
-                    style={{ background: bg, color: fg }}
-                  >
-                    {initials}
-                  </div>
-                  <div className="flex-1">
-                    <p className="text-xs font-semibold">{minister.name}</p>
-                    <p className="text-[10px] text-gray-400 mb-1">
-                      {minister.role} {minister.archetype && `(${minister.archetype})`}
-                    </p>
-                    <div className="h-1.5 bg-surface-secondary rounded">
-                      <div className="h-1.5 rounded" style={{ background: '#8B0000', width: `${minister.approval}%` }} />
-                    </div>
-                  </div>
-                  <span className="text-xs w-8 text-right">{minister.approval.toFixed(0)}</span>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      )}
-    </div>
+      {view === 'gov' && <Section title="The Cabinet" aside="Approval"><ul className="people">{(G.govCast ?? []).map((m) => <Person key={m.id} name={m.name} role={m.role} value={m.approval} color="#46525c" note={m.archetype} />)}</ul></Section>}
+      {view === 'record' && <Record G={G} />}
+    </>
   )
 }
