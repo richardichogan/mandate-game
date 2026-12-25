@@ -86,9 +86,11 @@ export function applyWeeklyPlan(G, plan, budget, mediaHistory, mediaChannelMix) 
     pollsDelta -= (partyPct - TRADEOFF_THRESHOLD) * 0.03
   }
 
-  out.polls = clamp((G.polls ?? 0) + pollsDelta, 3, 55)
-  out.trust = clamp((G.trust ?? 0) + trustDelta, 5, 95)
-  out.partyMorale = clamp((G.partyMorale ?? 60) + partyMoraleDelta, 5, 95)
+  // A week of campaigning is a nudge, and a smaller one the higher you already are.
+  const room = (value, ceiling) => clamp((ceiling - value) / 25, 0.1, 1)
+  out.polls = clamp((G.polls ?? 0) + (pollsDelta > 0 ? pollsDelta * 0.5 * room(G.polls ?? 0, 46) : pollsDelta), 3, 55)
+  out.trust = clamp((G.trust ?? 0) + (trustDelta > 0 ? trustDelta * 0.5 * room(G.trust ?? 0, 85) : trustDelta), 5, 95)
+  out.partyMorale = clamp((G.partyMorale ?? 60) + (partyMoraleDelta > 0 ? partyMoraleDelta * 0.35 * room(G.partyMorale ?? 60, 85) : partyMoraleDelta), 5, 95)
   out.funds = Math.max(0, out.funds + fundsReturn)
 
   const statDelta = {}

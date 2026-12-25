@@ -15,7 +15,7 @@ const CONTEXTS = [
   { id: 'anointed', label: 'The party machine chose you', desc: 'They cleared the field early. The hierarchy is behind you. The base is lukewarm.' },
   { id: 'coalition', label: 'You were the compromise', desc: 'A deadlocked contest settled on you. Nobody objects, and nobody owes you anything.' }
 ]
-const PREVIEW = Object.fromEntries(START_INFO.map((s) => [s.id, seedSeatsActual(STARTS[s.id].polls)]))
+const PREVIEW = Object.fromEntries(START_INFO.map((s) => [s.id, seedSeatsActual(s.id)]))
 
 export default function StartScreen() {
   const initGame = useGameStore((s) => s.initGame)

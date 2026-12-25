@@ -39,10 +39,10 @@ export function reshuffle(govCast, departedMinisterId, successorNames, rng = Mat
   if (departedIdx === -1) return govCast
 
   const departed = govCast[departedIdx]
-  const successorName =
-    successorNames && successorNames.length > 0
-      ? successorNames[Math.floor(rng() * successorNames.length)]
-      : 'Unknown Minister'
+  // Never hand a job to someone who already holds one.
+  const taken = new Set(govCast.map((m) => m.name))
+  const free = (successorNames ?? []).filter((n) => !taken.has(n))
+  const successorName = free.length > 0 ? free[Math.floor(rng() * free.length)] : 'A new backbencher'
 
   const successor = {
     id: departed.id, // Keep the same role id

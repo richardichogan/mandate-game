@@ -61,7 +61,7 @@ const weeksUntil = (date, month) => ((month - date.month + 12) % 12) * 4 - date.
 // The fixed points ahead, so a quiet week still has something to plan for.
 export function comingUp(G) {
   const items = []
-  const pmqs = Math.max(1, 10 - (G.weeksElapsed - G.pmqWeek))
+  const pmqs = Math.max(1, (G.inPower ? 8 : 10) - (G.weeksElapsed - G.pmqWeek))
   items.push({ label: "Prime Minister's Questions", weeks: pmqs, about: true })
   const inSeason = G.date.month === 10 || G.date.month === 11
   let conference = inSeason ? 48 : weeksUntil(G.date, 10)

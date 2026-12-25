@@ -6,13 +6,13 @@ const AISLE = 26
 
 // The Commons as it is really laid out: two sides facing each other. The government sits on
 // the left, everyone else on the right, and your members take the benches nearest the aisle.
-export default function Chamber({ seats = {}, governmentId = 'conservative', playerColor = '#0c8599', label }) {
+export default function Chamber({ seats = {}, governmentId = 'conservative', partners = [], playerColor = '#0c8599', label }) {
   const colorOf = (id) => (id === 'player' ? playerColor : PARTIES.find((p) => p.id === id)?.color ?? '#9aa8a2')
   const expand = (ids) => ids.flatMap((id) => Array(seats[id] ?? 0).fill(id))
   const others = Object.keys(seats)
-    .filter((id) => id !== governmentId && id !== 'player')
+    .filter((id) => id !== governmentId && id !== 'player' && !partners.includes(id))
     .sort((a, b) => seats[b] - seats[a])
-  const left = expand([governmentId])
+  const left = expand([governmentId, ...partners])
   const right = expand([...(governmentId === 'player' ? [] : ['player']), ...others])
   const leftCols = Math.ceil(left.length / ROWS)
   const rightCols = Math.ceil(right.length / ROWS)

@@ -30,12 +30,13 @@ export default function Projects() {
           })}
         </Section>
       )}
-      <Section title="National projects" aside={`£${G.economy.headroom.toFixed(1)}bn headroom`}>
+      <Section title="National projects" aside={G.inPower ? `£${G.economy.headroom.toFixed(1)}bn headroom` : 'Needs a government'}>
+        {!G.inPower && <p className="muted">These take public money. Win an election and you can launch them.</p>}
         {available.map((t) => (
           <div key={t.id} className="project">
             <h3>{t.name}</h3>
             <p>{t.desc}</p>
-            <div className="project-foot"><span className="muted">£{t.totalCost}bn over {t.durationYears} years</span><button className="btn quiet" onClick={() => propose(t.id)}>Propose</button></div>
+            <div className="project-foot"><span className="muted">£{t.totalCost}bn over {t.durationYears} years</span>{G.inPower && <button className="btn quiet" onClick={() => propose(t.id)}>Launch</button>}</div>
           </div>
         ))}
       </Section>

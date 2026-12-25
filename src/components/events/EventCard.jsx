@@ -4,7 +4,7 @@ import { tagLabel } from '../../utils/format'
 export default function EventCard({ event, onChoice }) {
   return (
     <article className="decision">
-      <div className="art"><Emblem tag={event.tag} /></div>
+      <div className="art"><Emblem tag={event.art ?? event.tag} /></div>
       <div className="decision-body">
         <p className="kind">{tagLabel(event.tag)}</p>
         <h2>{event.title}</h2>

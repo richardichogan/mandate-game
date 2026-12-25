@@ -30,10 +30,17 @@ export function alignBlocs(blocs, polls) {
 // moves the headline by its weight; a change to the headline is shared across every group.
 export function recalcPolls(G) {
   const average = weightedAverage(G.blocs)
-  const polls = clamp(G.polls + (average - (G.lastBlocAvg ?? average)), 3, 55)
+  const polls = clamp(G.polls + (average - (G.lastBlocAvg ?? average)), 3, 60)
   const blocs = { ...G.blocs }
   for (const k of BLOC_KEYS) blocs[k] = clamp((blocs[k] ?? 0) + (polls - average), 0, 100)
   return { polls, blocs, lastBlocAvg: weightedAverage(blocs) }
+}
+
+// The lift your opposition pledges give one voter group.
+export function liftFor(policies, bloc) {
+  let lift = 0
+  for (const area of POLICY_AREAS) if (policies?.[area.id]) lift += (area.blocs[bloc] ?? 0) * 0.9
+  return Math.min(12, lift)
 }
 
 // One week of public opinion. Everything here is pulled gently back towards an anchor:
@@ -44,13 +51,27 @@ export function driftPolls(G) {
   const pollBase = G.pollBase ?? G.polls
   const blocBase = G.blocBase ?? G.blocs
 
-  // Voter groups move towards their starting level plus a capped lift from your pledges.
-  const scale = inPower ? 1.2 : 0.9
+  // Voter groups move towards their anchor. In opposition your pledges lift it; in
+  // government only what you actually deliver does.
   const blocs = { ...G.blocs }
   for (const k of BLOC_KEYS) {
     let lift = 0
-    for (const area of POLICY_AREAS) if (policies[area.id]) lift += (area.blocs[k] ?? 0) * scale
-    blocs[k] = clamp(pull(blocs[k] ?? 0, (blocBase[k] ?? 0) + Math.min(12, lift), 0.05), 0, 100)
+    if (inPower) {
+      for (const area of POLICY_AREAS) {
+        const delivery = G.govPerformance?.[area.id]
+        if (typeof delivery === 'number') lift += (area.blocs[k] ?? 0) * Math.max(0, delivery - 50) / 25
+      }
+      lift = Math.min(10, lift)
+    } else {
+      lift = liftFor(policies, k)
+    }
+    blocs[k] = clamp(pull(blocs[k] ?? 0, (blocBase[k] ?? 0) + lift, 0.05), 0, 100)
+  }
+  // Momentum: in opposition, support you hold for long enough slowly becomes your floor.
+  // Lose it for long enough and the floor sinks too.
+  const nextBase = { ...blocBase }
+  if (!inPower) {
+    for (const k of BLOC_KEYS) nextBase[k] = clamp(pull(blocBase[k] ?? 0, (blocs[k] ?? 0) - liftFor(policies, k), 0.006), 3, 55)
   }
 
   // In government, weak delivery and stalled bills drag every week.
@@ -58,7 +79,7 @@ export function driftPolls(G) {
   if (inPower) {
     for (const area of POLICY_AREAS) {
       const delivery = G.govPerformance?.[area.id]
-      if (policies[area.id] && typeof delivery === 'number' && delivery < 40) drag += (40 - delivery) / 400
+      if (typeof delivery === 'number' && delivery < 40) drag += (40 - delivery) / 400
     }
   }
   for (const bill of Object.values(G.policyLifecycle ?? {})) if (bill?.status === 'stalled') drag += 0.1
@@ -85,6 +106,7 @@ export function driftPolls(G) {
   return {
     polls,
     govPolls,
+    blocBase: nextBase,
     blocs: moved.blocs,
     lastBlocAvg: moved.lastBlocAvg,
     stats,

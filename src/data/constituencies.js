@@ -1,665 +1,665 @@
-// 650 real UK constituency names mapped to regions and archetypes.
-// Data sourced from real UK Parliament constituency list; grouped by region and lean.
+// The 650 Westminster constituencies on the July 2024 boundaries.
+// Names from ONS boundary data (Open Government Licence). The leanings are game
+// approximations from each seat's history and geography, not real election results.
+// Each row is name|region|leaning|type.
+const REGIONS = ['London', 'South', 'Midlands', 'North', 'Wales', 'Scotland', 'Northern Ireland']
+const LEANS = { c: 'con', l: 'lab', m: 'swing', d: 'ld', s: 'snp', p: 'plaid', g: 'green', n: 'ni' }
+const KINDS = { c: 'city', t: 'town', r: 'rural' }
 
-const REAL_CONSTITUENCIES = {
-  'safe-conservative': [
-    // South East (60)
-    { name: 'Worthing West', region: 'South East' },
-    { name: 'Arundel and South Downs', region: 'South East' },
-    { name: 'Chichester', region: 'South East' },
-    { name: 'Mid Sussex', region: 'South East' },
-    { name: 'Horsham', region: 'South East' },
-    { name: 'Lewes', region: 'South East' },
-    { name: 'Hastings and Rye', region: 'South East' },
-    { name: 'Isle of Wight', region: 'South East' },
-    { name: 'Hampshire North East', region: 'South East' },
-    { name: 'Basingstoke', region: 'South East' },
-    { name: 'Maidstone and The Weald', region: 'South East' },
-    { name: 'Tunbridge Wells', region: 'South East' },
-    { name: 'Sevenoaks', region: 'South East' },
-    { name: 'Dartford', region: 'South East' },
-    { name: 'Gravesham', region: 'South East' },
-    { name: 'Sittingbourne and Sheppey', region: 'South East' },
-    { name: 'Ashford', region: 'South East' },
-    { name: 'Faversham and Mid Kent', region: 'South East' },
-    { name: 'Canterbury', region: 'South East' },
-    { name: 'Dover', region: 'South East' },
-    { name: 'Deal and Walmer', region: 'South East' },
-    { name: 'Folkestone and Hythe', region: 'South East' },
-    { name: 'Winchester', region: 'South East' },
-    { name: 'East Hampshire', region: 'South East' },
-    { name: 'Petersfield and Cheriton', region: 'South East' },
-    { name: 'Guildford', region: 'South East' },
-    { name: 'Waverley', region: 'South East' },
-    { name: 'Surrey Heath', region: 'South East' },
-    { name: 'Reigate', region: 'South East' },
-    { name: 'Banstead', region: 'South East' },
-    { name: 'Epsom and Ewell', region: 'South East' },
-    { name: 'Leatherhead and Mole Valley', region: 'South East' },
-    { name: 'Kingston and Surbiton', region: 'South East' },
-    { name: 'Richmond Park', region: 'South East' },
-    { name: 'Wimbledon', region: 'South East' },
-    { name: 'Croydon South', region: 'South East' },
-    { name: 'Carshalton and Wallington', region: 'South East' },
-    { name: 'Oxted', region: 'South East' },
-    { name: 'Wantage', region: 'South East' },
-    { name: 'Henley and Bitterne', region: 'South East' },
-    { name: 'Oxford West and Abingdon', region: 'South East' },
-    { name: 'Reading West', region: 'South East' },
-    { name: 'Berkshire West', region: 'South East' },
-    { name: 'Wokingham', region: 'South East' },
-    { name: 'Bracknell', region: 'South East' },
-    { name: 'Windsor', region: 'South East' },
-    { name: 'Slough', region: 'South East' },
-    { name: 'Eton and Wraysbury', region: 'South East' },
-    { name: 'High Wycombe', region: 'South East' },
-    { name: 'Wycombe', region: 'South East' },
-    { name: 'Aylesbury', region: 'South East' },
-    { name: 'Mid Bedfordshire', region: 'South East' },
-    { name: 'Sandy and Biggleswade', region: 'South East' },
-    { name: 'Hitchin and Harpenden', region: 'South East' },
-    { name: 'Hertford and Stortford', region: 'South East' },
-    { name: 'Saffron Walden', region: 'South East' },
-    { name: 'Loughton and Theydon Bois', region: 'South East' },
-    { name: 'Epping Forest', region: 'South East' },
-    { name: 'Brentwood and Ongar', region: 'South East' },
-    { name: 'Colchester', region: 'South East' },
-    // South West (50)
-    { name: 'Salisbury', region: 'South West' },
-    { name: 'Somerton and Frome', region: 'South West' },
-    { name: 'Wells and Mendip Hills', region: 'South West' },
-    { name: 'Yeovil', region: 'South West' },
-    { name: 'Dorchester and West Dorset', region: 'South West' },
-    { name: 'West Dorset', region: 'South West' },
-    { name: 'South Dorset', region: 'South West' },
-    { name: 'Poole', region: 'South West' },
-    { name: 'Christchurch', region: 'South West' },
-    { name: 'New Forest East', region: 'South West' },
-    { name: 'New Forest West', region: 'South West' },
-    { name: 'Bridport and West Dorset', region: 'South West' },
-    { name: 'Tyne Valley', region: 'South West' },
-    { name: 'Exeter', region: 'South West' },
-    { name: 'East Devon', region: 'South West' },
-    { name: 'Torbay', region: 'South West' },
-    { name: 'Plymouth Sutton and Devonport', region: 'South West' },
-    { name: 'Tavistock and Totnes', region: 'South West' },
-    { name: 'Mid Devon', region: 'South West' },
-    { name: 'North Devon', region: 'South West' },
-    { name: 'Honiton and Sidmouth', region: 'South West' },
-    { name: 'Torridge and Tavistock', region: 'South West' },
-    { name: 'Falmouth and Camborne', region: 'South West' },
-    { name: 'Truro and Falmouth', region: 'South West' },
-    { name: 'St Austell and Newquay', region: 'South West' },
-    { name: 'Redruth and Camborne', region: 'South West' },
-    { name: 'Penzance and Hayle', region: 'South West' },
-    { name: 'St Ives', region: 'South West' },
-    { name: 'North Cornwall', region: 'South West' },
-    { name: 'Bath', region: 'South West' },
-    { name: 'Weston-super-Mare', region: 'South West' },
-    { name: 'Clevedon and Portbury', region: 'South West' },
-    { name: 'North Somerset', region: 'South West' },
-    { name: 'Bristol East', region: 'South West' },
-    { name: 'Bristol North East', region: 'South West' },
-    { name: 'Bristol South', region: 'South West' },
-    { name: 'Bristol West', region: 'South West' },
-    { name: 'Gloucester', region: 'South West' },
-    { name: 'Forest of Dean', region: 'South West' },
-    { name: 'Hereford and South Herefordshire', region: 'South West' },
-    { name: 'Leominster and North Herefordshire', region: 'South West' },
-    { name: 'Ross, Skye and Lochaber', region: 'South West' },
-    { name: 'Ludlow', region: 'South West' },
-    { name: 'Shrewsbury and Atcham', region: 'South West' },
-    { name: 'North Shropshire', region: 'South West' },
-    { name: 'Oswestry and Borders', region: 'South West' },
-    { name: 'Telford', region: 'South West' },
-    { name: 'Wolverhampton South', region: 'South West' },
-    { name: 'Bridgnorth and Telford', region: 'South West' },
-    // East of England (35)
-    { name: 'Norfolk North', region: 'East of England' },
-    { name: 'Norfolk South', region: 'East of England' },
-    { name: 'Norfolk Mid', region: 'East of England' },
-    { name: 'Great Yarmouth', region: 'East of England' },
-    { name: 'Norwich South', region: 'East of England' },
-    { name: 'Cambridge', region: 'East of England' },
-    { name: 'Cambridgeshire North East', region: 'East of England' },
-    { name: 'Cambridgeshire North West', region: 'East of England' },
-    { name: 'Huntingdonshire', region: 'East of England' },
-    { name: 'Peterborough', region: 'East of England' },
-    { name: 'Lincoinshire South', region: 'East of England' },
-    { name: 'Boston and Skegness', region: 'East of England' },
-    { name: 'Grantham and Stamford', region: 'East of England' },
-    { name: 'Rutland and Stamford', region: 'East of England' },
-    { name: 'Leicester South', region: 'East of England' },
-    { name: 'Leicester North West', region: 'East of England' },
-    { name: 'Leicester East', region: 'East of England' },
-    { name: 'Charnwood', region: 'East of England' },
-    { name: 'Melton and Rutland', region: 'East of England' },
-    { name: 'North West Leicestershire', region: 'East of England' },
-    { name: 'Hinckley and Bosworth', region: 'East of England' },
-    { name: 'Harborough and Lutterworth', region: 'East of England' },
-    { name: 'Northampton North', region: 'East of England' },
-    { name: 'Northampton South', region: 'East of England' },
-    { name: 'Corby and East Northamptonshire', region: 'East of England' },
-    { name: 'Kettering', region: 'East of England' },
-    { name: 'Wellingborough and Rushden', region: 'East of England' },
-    { name: 'Northamptonshire South', region: 'East of England' },
-    { name: 'Daventry', region: 'East of England' },
-    { name: 'Thrapston and Raunds', region: 'East of England' },
-    { name: 'East Northamptonshire', region: 'East of England' },
-    { name: 'Redditch', region: 'East of England' },
-    { name: 'Bromsgrove', region: 'East of England' },
-    { name: 'Dudley', region: 'East of England' },
-    { name: 'Walsall', region: 'East of England' },
-    // Greater London (50)
-    { name: 'Enfield North', region: 'Greater London' },
-    { name: 'Enfield South', region: 'Greater London' },
-    { name: 'Cheshunt', region: 'Greater London' },
-    { name: 'Hertsmere', region: 'Greater London' },
-    { name: 'Borehamwood and Elstree', region: 'Greater London' },
-    { name: 'Barnet', region: 'Greater London' },
-    { name: 'Finchley and Golders Green', region: 'Greater London' },
-    { name: 'Hendon', region: 'Greater London' },
-    { name: 'Harrow East', region: 'Greater London' },
-    { name: 'Harrow West', region: 'Greater London' },
-    { name: 'Ruislip, Northwood and Pinner', region: 'Greater London' },
-    { name: 'Uxbridge and South Ruislip', region: 'Greater London' },
-    { name: 'Hayes and Harlington', region: 'Greater London' },
-    { name: 'Slough', region: 'Greater London' },
-    { name: 'Hillingdon', region: 'Greater London' },
-    { name: 'Ealing North', region: 'Greater London' },
-    { name: 'Ealing Central and Acton', region: 'Greater London' },
-    { name: 'Chiswick and Barnes', region: 'Greater London' },
-    { name: 'Brentford and Isleworth', region: 'Greater London' },
-    { name: 'Richmond Park', region: 'Greater London' },
-    { name: 'Kingston and Surbiton', region: 'Greater London' },
-    { name: 'Merton and Morden', region: 'Greater London' },
-    { name: 'Sutton and Cheam', region: 'Greater London' },
-    { name: 'Epsom and Ewell', region: 'Greater London' },
-    { name: 'Reigate', region: 'Greater London' },
-    { name: 'South Croydon', region: 'Greater London' },
-    { name: 'Croydon South', region: 'Greater London' },
-    { name: 'Carshalton and Wallington', region: 'Greater London' },
-    { name: 'Wallington', region: 'Greater London' },
-    { name: 'Dulwich and West Norwood', region: 'Greater London' },
-    { name: 'Streatham and Croydon North', region: 'Greater London' },
-    { name: 'Wimbledon', region: 'Greater London' },
-    { name: 'Battersea', region: 'Greater London' },
-    { name: 'Clapham and Patmore', region: 'Greater London' },
-    { name: 'Tooting', region: 'Greater London' },
-    { name: 'Balham and Tooting', region: 'Greater London' },
-    { name: 'Putney', region: 'Greater London' },
-    { name: 'Chelsea and Fulham', region: 'Greater London' },
-    { name: 'Cities of London and Westminster', region: 'Greater London' },
-    { name: 'Kensington and Bayswater', region: 'Greater London' },
-    { name: 'Hammersmith and Shepherd\'s Bush', region: 'Greater London' },
-    { name: 'Hounslow East', region: 'Greater London' },
-    { name: 'Hounslow West', region: 'Greater London' },
-    { name: 'Southwark and Vauxhall', region: 'Greater London' },
-    { name: 'Camberwell and Peckham', region: 'Greater London' },
-    { name: 'Bermondsey and Old Southwark', region: 'Greater London' },
-    { name: 'Lewisham East', region: 'Greater London' },
-    { name: 'Lewisham North', region: 'Greater London' },
-    { name: 'Greenwich', region: 'Greater London' },
-    { name: 'Eltham and Chislehurst', region: 'Greater London' },
-  ],
-  'safe-labour': [
-    // Yorkshire and the Humber (35)
-    { name: 'Leeds North East', region: 'Yorkshire and the Humber' },
-    { name: 'Leeds North West', region: 'Yorkshire and the Humber' },
-    { name: 'Leeds West', region: 'Yorkshire and the Humber' },
-    { name: 'Leeds South', region: 'Yorkshire and the Humber' },
-    { name: 'Leeds Central', region: 'Yorkshire and the Humber' },
-    { name: 'Leeds South West', region: 'Yorkshire and the Humber' },
-    { name: 'Bradford North', region: 'Yorkshire and the Humber' },
-    { name: 'Bradford South', region: 'Yorkshire and the Humber' },
-    { name: 'Bradford West', region: 'Yorkshire and the Humber' },
-    { name: 'Bradford East', region: 'Yorkshire and the Humber' },
-    { name: 'Calderdale', region: 'Yorkshire and the Humber' },
-    { name: 'Huddersfield', region: 'Yorkshire and the Humber' },
-    { name: 'Colne Valley', region: 'Yorkshire and the Humber' },
-    { name: 'Dewsbury', region: 'Yorkshire and the Humber' },
-    { name: 'Batley and Spen', region: 'Yorkshire and the Humber' },
-    { name: 'Wakefield', region: 'Yorkshire and the Humber' },
-    { name: 'Castleford and Normanton', region: 'Yorkshire and the Humber' },
-    { name: 'Hemsworth and South Pennines', region: 'Yorkshire and the Humber' },
-    { name: 'York', region: 'Yorkshire and the Humber' },
-    { name: 'Scarborough and Whitby', region: 'Yorkshire and the Humber' },
-    { name: 'Ryedale', region: 'Yorkshire and the Humber' },
-    { name: 'Sheffield South East', region: 'Yorkshire and the Humber' },
-    { name: 'Sheffield Central', region: 'Yorkshire and the Humber' },
-    { name: 'Sheffield North East', region: 'Yorkshire and the Humber' },
-    { name: 'Sheffield Hallam', region: 'Yorkshire and the Humber' },
-    { name: 'Stocksbridge and Penistone', region: 'Yorkshire and the Humber' },
-    { name: 'Barnsley Central', region: 'Yorkshire and the Humber' },
-    { name: 'Wentworth and Dearne', region: 'Yorkshire and the Humber' },
-    { name: 'Penistone and Stocksbridge', region: 'Yorkshire and the Humber' },
-    { name: 'Doncaster Central', region: 'Yorkshire and the Humber' },
-    { name: 'Doncaster North', region: 'Yorkshire and the Humber' },
-    { name: 'Bassetlaw', region: 'Yorkshire and the Humber' },
-    { name: 'Worksop and Retford', region: 'Yorkshire and the Humber' },
-    { name: 'Ashfield', region: 'Yorkshire and the Humber' },
-    { name: 'Kingston upon Hull North', region: 'Yorkshire and the Humber' },
-    // North West (50)
-    { name: 'Liverpool Riverside', region: 'North West' },
-    { name: 'Liverpool West Derby', region: 'North West' },
-    { name: 'Liverpool Wavertree', region: 'North West' },
-    { name: 'Liverpool Garston', region: 'North West' },
-    { name: 'Sefton Central', region: 'North West' },
-    { name: 'Southport', region: 'North West' },
-    { name: 'Crosby', region: 'North West' },
-    { name: 'Wirral South', region: 'North West' },
-    { name: 'Wirral West', region: 'North West' },
-    { name: 'Chester', region: 'North West' },
-    { name: 'Weaver Vale', region: 'North West' },
-    { name: 'Stockport', region: 'North West' },
-    { name: 'Hazel Grove', region: 'North West' },
-    { name: 'Manchester Central', region: 'North West' },
-    { name: 'Manchester East', region: 'North West' },
-    { name: 'Manchester North East', region: 'North West' },
-    { name: 'Manchester South', region: 'North West' },
-    { name: 'Wigan', region: 'North West' },
-    { name: 'Leigh and Atherton', region: 'North West' },
-    { name: 'Bolton North East', region: 'North West' },
-    { name: 'Bolton South', region: 'North West' },
-    { name: 'Bury South', region: 'North West' },
-    { name: 'Heywood and Middleton', region: 'North West' },
-    { name: 'Rochdale', region: 'North West' },
-    { name: 'Oldham East and Saddleworth', region: 'North West' },
-    { name: 'Oldham West', region: 'North West' },
-    { name: 'Ashton-under-Lyne', region: 'North West' },
-    { name: 'Tameside and Glossop', region: 'North West' },
-    { name: 'Stalybridge and Hyde', region: 'North West' },
-    { name: 'Cheshire North', region: 'North West' },
-    { name: 'Macclesfield', region: 'North West' },
-    { name: 'Stoke-on-Trent Central', region: 'North West' },
-    { name: 'Stoke-on-Trent North', region: 'North West' },
-    { name: 'Stoke-on-Trent South', region: 'North West' },
-    { name: 'Newcastle-under-Lyme', region: 'North West' },
-    { name: 'Kidsgrove and Talke', region: 'North West' },
-    { name: 'Congleton', region: 'North West' },
-    { name: 'Warrington North', region: 'North West' },
-    { name: 'Warrington South', region: 'North West' },
-    { name: 'Runcorn and Helsby', region: 'North West' },
-    { name: 'Widnes and Runcorn', region: 'North West' },
-    { name: 'Halton', region: 'North West' },
-    { name: 'Preston', region: 'North West' },
-    { name: 'South Ribble', region: 'North West' },
-    { name: 'Blackburn', region: 'North West' },
-    { name: 'Pendle', region: 'North West' },
-    { name: 'Burnley', region: 'North West' },
-    { name: 'Hyndburn', region: 'North West' },
-    { name: 'Accrington and Rossendale', region: 'North West' },
-    { name: 'Lancaster and Fleetwood', region: 'North West' },
-    // North East (30)
-    { name: 'Newcastle upon Tyne East', region: 'North East' },
-    { name: 'Newcastle upon Tyne North', region: 'North East' },
-    { name: 'Newcastle upon Tyne Central', region: 'North East' },
-    { name: 'Gateshead', region: 'North East' },
-    { name: 'Washington and Sunderland West', region: 'North East' },
-    { name: 'Sunderland Central', region: 'North East' },
-    { name: 'Jarrow and Gateshead East', region: 'North East' },
-    { name: 'South Tyneside', region: 'North East' },
-    { name: 'Redcar', region: 'North East' },
-    { name: 'Hartlepool', region: 'North East' },
-    { name: 'Stockton North', region: 'North East' },
-    { name: 'Stockton South', region: 'North East' },
-    { name: 'Middlesbrough and Thornaby East', region: 'North East' },
-    { name: 'Middlesbrough South and East Cleveland', region: 'North East' },
-    { name: 'Darlington', region: 'North East' },
-    { name: 'Sedgefield', region: 'North East' },
-    { name: 'Newton Aycliffe and Shildon', region: 'North East' },
-    { name: 'Bishop Auckland', region: 'North East' },
-    { name: 'North Durham', region: 'North East' },
-    { name: 'Durham North', region: 'North East' },
-    { name: 'Durham', region: 'North East' },
-    { name: 'Easington', region: 'North East' },
-    { name: 'Houghton and Sunderland South', region: 'North East' },
-    { name: 'Chester-le-Street', region: 'North East' },
-    { name: 'Derwentside', region: 'North East' },
-    { name: 'Blaydon', region: 'North East' },
-    { name: 'Tynemouth', region: 'North East' },
-    { name: 'Hexham', region: 'North East' },
-    { name: 'Carlisle', region: 'North East' },
-    { name: 'Penrith and The Border', region: 'North East' },
-    // Midlands (55)
-    { name: 'Cannock Chase', region: 'West Midlands' },
-    { name: 'Lichfield', region: 'West Midlands' },
-    { name: 'Tamworth', region: 'West Midlands' },
-    { name: 'Burton', region: 'West Midlands' },
-    { name: 'Stafford', region: 'West Midlands' },
-    { name: 'Stone, Great Wyrley and Penkridge', region: 'West Midlands' },
-    { name: 'Newcastle-under-Lyme', region: 'West Midlands' },
-    { name: 'Stoke-on-Trent North', region: 'West Midlands' },
-    { name: 'Stoke-on-Trent South', region: 'West Midlands' },
-    { name: 'Stoke-on-Trent Central', region: 'West Midlands' },
-    { name: 'Wolverhampton South East', region: 'West Midlands' },
-    { name: 'Wolverhampton North East', region: 'West Midlands' },
-    { name: 'Wolverhampton South West', region: 'West Midlands' },
-    { name: 'Walsall North', region: 'West Midlands' },
-    { name: 'Walsall South', region: 'West Midlands' },
-    { name: 'Dudley North', region: 'West Midlands' },
-    { name: 'Dudley South', region: 'West Midlands' },
-    { name: 'Sandwell', region: 'West Midlands' },
-    { name: 'West Bromwich', region: 'West Midlands' },
-    { name: 'Birmingham Edgbaston', region: 'West Midlands' },
-    { name: 'Birmingham Hodge Hill and Solihull North', region: 'West Midlands' },
-    { name: 'Birmingham Perry Barr', region: 'West Midlands' },
-    { name: 'Birmingham Selly Oak', region: 'West Midlands' },
-    { name: 'Birmingham Hall Green', region: 'West Midlands' },
-    { name: 'Aston', region: 'West Midlands' },
-    { name: 'Birmingham Northfield', region: 'West Midlands' },
-    { name: 'Coventry North East', region: 'West Midlands' },
-    { name: 'Coventry North West', region: 'West Midlands' },
-    { name: 'Coventry South', region: 'West Midlands' },
-    { name: 'Nuneaton', region: 'West Midlands' },
-    { name: 'Warwick and Leamington', region: 'West Midlands' },
-    { name: 'Rugby', region: 'West Midlands' },
-    { name: 'Northampton North', region: 'West Midlands' },
-    { name: 'Northampton South', region: 'West Midlands' },
-    { name: 'Kettering', region: 'East Midlands' },
-    { name: 'Wellingborough and Rushden', region: 'East Midlands' },
-    { name: 'Corby and East Northamptonshire', region: 'East Midlands' },
-    { name: 'Nottingham North', region: 'East Midlands' },
-    { name: 'Nottingham South', region: 'East Midlands' },
-    { name: 'Nottingham East', region: 'East Midlands' },
-    { name: 'Mansfield', region: 'East Midlands' },
-    { name: 'Sherwood', region: 'East Midlands' },
-    { name: 'Gedling', region: 'East Midlands' },
-    { name: 'Broxtowe', region: 'East Midlands' },
-    { name: 'Eastwood', region: 'East Midlands' },
-    { name: 'Amber Valley', region: 'East Midlands' },
-    { name: 'Alfreton and Codnor', region: 'East Midlands' },
-    { name: 'Erewash', region: 'East Midlands' },
-    { name: 'Bolsover', region: 'East Midlands' },
-    { name: 'Chesterfield', region: 'East Midlands' },
-    { name: 'North East Derbyshire', region: 'East Midlands' },
-    { name: 'High Peak', region: 'East Midlands' },
-  ],
-  'marginal': [
-    // Mix across all regions
-    { name: 'Hastings and Rye', region: 'South East' },
-    { name: 'Folkestone and Hythe', region: 'South East' },
-    { name: 'Ashford', region: 'South East' },
-    { name: 'Canterbury', region: 'South East' },
-    { name: 'Dover', region: 'South East' },
-    { name: 'Medway', region: 'South East' },
-    { name: 'Sittingbourne and Faversham', region: 'South East' },
-    { name: 'Erith and Crayford', region: 'South East' },
-    { name: 'Bexley', region: 'South East' },
-    { name: 'Chislehurst', region: 'South East' },
-    { name: 'Orpington', region: 'South East' },
-    { name: 'Beckenham', region: 'South East' },
-    { name: 'Hayes and Hillingdon', region: 'Greater London' },
-    { name: 'Slough', region: 'Greater London' },
-    { name: 'Uxbridge', region: 'Greater London' },
-    { name: 'Hillingdon', region: 'Greater London' },
-    { name: 'Ealing West', region: 'Greater London' },
-    { name: 'Hammersmith', region: 'Greater London' },
-    { name: 'Acton and Ealing Green', region: 'Greater London' },
-    { name: 'Heathrow', region: 'Greater London' },
-    { name: 'Feltham and Heston', region: 'Greater London' },
-    { name: 'Twickenham', region: 'Greater London' },
-    { name: 'Richmond', region: 'Greater London' },
-    { name: 'Wandsworth', region: 'Greater London' },
-    { name: 'Mitcham', region: 'Greater London' },
-    { name: 'Streatham', region: 'Greater London' },
-    { name: 'Balham', region: 'Greater London' },
-    { name: 'Norwood', region: 'Greater London' },
-    { name: 'Peckham', region: 'Greater London' },
-    { name: 'Lewisham West', region: 'Greater London' },
-    { name: 'Brockley', region: 'Greater London' },
-    { name: 'Beckenham and Penge', region: 'Greater London' },
-    { name: 'Bexley and Erith', region: 'Greater London' },
-    { name: 'Waltham Forest South', region: 'Greater London' },
-    { name: 'Ilford South', region: 'Greater London' },
-    { name: 'Barking', region: 'Greater London' },
-    { name: 'Dagenham and Rainham', region: 'Greater London' },
-    { name: 'Havering', region: 'Greater London' },
-    { name: 'Hornsey and Wood Green', region: 'Greater London' },
-    { name: 'Tottenham', region: 'Greater London' },
-    { name: 'Hackney South and Shoreditch', region: 'Greater London' },
-    { name: 'Hackney North and Stoke Newington', region: 'Greater London' },
-    { name: 'Islington North', region: 'Greater London' },
-    { name: 'Islington South', region: 'Greater London' },
-    { name: 'Holborn and St Pancras', region: 'Greater London' },
-    { name: 'Bethnal Green', region: 'Greater London' },
-    { name: 'Tower Hamlets', region: 'Greater London' },
-    { name: 'Poplar and Limehouse', region: 'Greater London' },
-    { name: 'Whitechapel', region: 'Greater London' },
-    { name: 'Westminster', region: 'Greater London' },
-    { name: 'South Basildon', region: 'South East' },
-    { name: 'North Essex', region: 'South East' },
-    { name: 'Essex South', region: 'South East' },
-    { name: 'Castle Point', region: 'South East' },
-    { name: 'Southend East', region: 'South East' },
-    { name: 'Southend West', region: 'South East' },
-    { name: 'Rochford and Southend East', region: 'South East' },
-    { name: 'Clacton', region: 'South East' },
-    { name: 'Harwich and North Essex', region: 'South East' },
-    { name: 'Colchester North', region: 'South East' },
-    { name: 'Colchester South', region: 'South East' },
-    { name: 'Braintree', region: 'South East' },
-    { name: 'Uttlesford', region: 'South East' },
-    { name: 'Chelmsford', region: 'South East' },
-    { name: 'Basildon', region: 'South East' },
-    { name: 'Watford', region: 'South East' },
-    { name: 'Three Rivers', region: 'South East' },
-    { name: 'Hemel Hempstead', region: 'South East' },
-    { name: 'Milton Keynes', region: 'South East' },
-    { name: 'Newport Pagnell', region: 'South East' },
-    { name: 'Buckingham', region: 'South East' },
-    { name: 'South East Cambridgeshire', region: 'South East' },
-    { name: 'Cambridgeshire South East', region: 'South East' },
-    { name: 'Ely', region: 'South East' },
-    { name: 'King\'s Lynn and West Norfolk', region: 'East of England' },
-    { name: 'North Norfolk', region: 'East of England' },
-    { name: 'Wroxham', region: 'East of England' },
-    { name: 'Broadland', region: 'East of England' },
-    { name: 'Lowestoft', region: 'East of England' },
-    { name: 'South Norfolk', region: 'East of England' },
-    { name: 'Norwich North', region: 'East of England' },
-    { name: 'Tiverton', region: 'South West' },
-    { name: 'Dawlish', region: 'South West' },
-    { name: 'South Devon', region: 'South West' },
-    { name: 'Paignton and Torbay', region: 'South West' },
-    { name: 'Newton Abbot', region: 'South West' },
-    { name: 'Totnes', region: 'South West' },
-    { name: 'Cornwall South', region: 'South West' },
-    { name: 'Camborne', region: 'South West' },
-    { name: 'St Austell', region: 'South West' },
-    { name: 'Bodmin and North Cornwall', region: 'South West' },
-    { name: 'Launceston', region: 'South West' },
-    { name: 'Bath and North East Somerset', region: 'South West' },
-    { name: 'North Bath', region: 'South West' },
-    { name: 'Keynsham and Keynsham South', region: 'South West' },
-    { name: 'Chew Valley', region: 'South West' },
-    { name: 'North Somerset', region: 'South West' },
-    { name: 'Mendip', region: 'South West' },
-    { name: 'Frome and East Somerset', region: 'South West' },
-    { name: 'Dursley and Stroud', region: 'South West' },
-    { name: 'Stroud', region: 'South West' },
-    { name: 'Cheltenham', region: 'South West' },
-    { name: 'Gloucester South', region: 'South West' },
-    { name: 'Forest of Dean South', region: 'South West' },
-    { name: 'Symonds Yat', region: 'South West' },
-    { name: 'Monmouth', region: 'South West' },
-    { name: 'Merthyr Tydfil and Aberdare', region: 'South West' },
-    { name: 'Pontypridd', region: 'South West' },
-    { name: 'Rhondda', region: 'South West' },
-    { name: 'Neath and Swansea East', region: 'South West' },
-    { name: 'Bridgend', region: 'South West' },
-    { name: 'Vale of Glamorgan', region: 'South West' },
-    { name: 'Barry', region: 'South West' },
-    { name: 'Caerphilly', region: 'South West' },
-    { name: 'Crewe and Nantwich', region: 'North West' },
-    { name: 'Northwich and Wincham', region: 'North West' },
-    { name: 'Vale Royal', region: 'North West' },
-    { name: 'Eddisbury', region: 'North West' },
-    { name: 'Ellesmere Port', region: 'North West' },
-    { name: 'Wirral North', region: 'North West' },
-    { name: 'Birkenhead', region: 'North West' },
-    { name: 'Wallasey', region: 'North West' },
-    { name: 'Liverpool Walton', region: 'North West' },
-    { name: 'Merseyside South', region: 'North West' },
-    { name: 'Southport and Formby', region: 'North West' },
-    { name: 'Ormskirk and Aughton', region: 'North West' },
-    { name: 'Bury North', region: 'North West' },
-    { name: 'Bury and Radcliffe', region: 'North West' },
-    { name: 'Egerton and Turton', region: 'North West' },
-    { name: 'Tonge and Middleton', region: 'North West' },
-    { name: 'Middleton', region: 'North West' },
-    { name: 'Skipton and Spennithorne', region: 'Yorkshire and the Humber' },
-    { name: 'Elmet and Rothwell', region: 'Yorkshire and the Humber' },
-    { name: 'Morley and Outwood', region: 'Yorkshire and the Humber' },
-    { name: 'Pontefract and Castleford', region: 'Yorkshire and the Humber' },
-    { name: 'South Holland and The Deepings', region: 'Yorkshire and the Humber' },
-    { name: 'Oadby and Wigston', region: 'East Midlands' },
-    { name: 'Blaby', region: 'East Midlands' },
-    { name: 'Bosworth', region: 'East Midlands' },
-    { name: 'Market Harborough', region: 'East Midlands' },
-    { name: 'Rutland and Stamford', region: 'East Midlands' },
-    { name: 'Gainsborough', region: 'East Midlands' },
-    { name: 'Louth', region: 'East Midlands' },
-    { name: 'Sleaford and North Hykeham', region: 'East Midlands' },
-    { name: 'Grantham', region: 'East Midlands' },
-    { name: 'Newark', region: 'East Midlands' },
-    { name: 'Bassetlaw', region: 'East Midlands' },
-    { name: 'Rother Valley', region: 'Yorkshire and the Humber' },
-    { name: 'Doncaster East', region: 'Yorkshire and the Humber' },
-  ],
-  'safe-snp': [
-    { name: 'Aberdeen North', region: 'Scotland' },
-    { name: 'Aberdeen South', region: 'Scotland' },
-    { name: 'Aberdeenshire North and Kincardineshire', region: 'Scotland' },
-    { name: 'Aberdeenshire South and Kincardineshire', region: 'Scotland' },
-    { name: 'Argyll, Bute and South Lochaber', region: 'Scotland' },
-    { name: 'Central Ayrshire', region: 'Scotland' },
-    { name: 'North Ayrshire and Arran', region: 'Scotland' },
-    { name: 'South Ayrshire', region: 'Scotland' },
-    { name: 'Banffshire and Buchan Coast', region: 'Scotland' },
-    { name: 'Caithness, Sutherland and Easter Ross', region: 'Scotland' },
-    { name: 'Coatbridge and Bellshill', region: 'Scotland' },
-    { name: 'Cumbernauld and Kilsyth', region: 'Scotland' },
-    { name: 'Dumfriesshire, Clydesdale and Tweeddale', region: 'Scotland' },
-    { name: 'Dumfries and Galloway', region: 'Scotland' },
-    { name: 'Edinburgh East', region: 'Scotland' },
-    { name: 'Edinburgh North and Leith', region: 'Scotland' },
-    { name: 'Edinburgh South', region: 'Scotland' },
-    { name: 'Edinburgh South West', region: 'Scotland' },
-    { name: 'Edinburgh West', region: 'Scotland' },
-    { name: 'East Dunbartonshire', region: 'Scotland' },
-    { name: 'East Kilbride', region: 'Scotland' },
-    { name: 'East Lothian', region: 'Scotland' },
-    { name: 'Falkirk', region: 'Scotland' },
-    { name: 'Fife North East', region: 'Scotland' },
-    { name: 'Fife South', region: 'Scotland' },
-    { name: 'Glasgow East', region: 'Scotland' },
-    { name: 'Glasgow North', region: 'Scotland' },
-    { name: 'Glasgow North East', region: 'Scotland' },
-    { name: 'Glasgow South', region: 'Scotland' },
-    { name: 'Glasgow South West', region: 'Scotland' },
-    { name: 'Glenrothes', region: 'Scotland' },
-    { name: 'Inverclyde', region: 'Scotland' },
-    { name: 'Inverness, Nairn, Badenoch and Strathspey', region: 'Scotland' },
-    { name: 'Kilmarnock and Loudoun', region: 'Scotland' },
-    { name: 'Kirkcaldy and Cowdenbeath', region: 'Scotland' },
-    { name: 'Lanarkshire North', region: 'Scotland' },
-    { name: 'Lanarkshire South', region: 'Scotland' },
-    { name: 'Midlothian', region: 'Scotland' },
-    { name: 'Moray', region: 'Scotland' },
-    { name: 'Na h-Eileanan an Iar', region: 'Scotland' },
-    { name: 'Ochil and South Perthshire', region: 'Scotland' },
-    { name: 'Orkney Islands', region: 'Scotland' },
-    { name: 'Paisley and Renfrewshire North', region: 'Scotland' },
-    { name: 'Paisley and Renfrewshire South', region: 'Scotland' },
-    { name: 'Perth and Kinross', region: 'Scotland' },
-    { name: 'Ross, Skye and Lochaber', region: 'Scotland' },
-  ],
-  'safe-libdem': [
-    { name: 'Cheltenham', region: 'South West' },
-    { name: 'Devon North', region: 'South West' },
-    { name: 'Devon South', region: 'South West' },
-    { name: 'Frome and East Somerset', region: 'South West' },
-    { name: 'Isles of Scilly', region: 'South West' },
-    { name: 'Lib Dem stronghold 6', region: 'South West' },
-    { name: 'Lib Dem stronghold 7', region: 'South West' },
-    { name: 'Lib Dem stronghold 8', region: 'South East' },
-    { name: 'Lib Dem stronghold 9', region: 'South East' },
-    { name: 'Lib Dem stronghold 10', region: 'South East' },
-    { name: 'Lib Dem stronghold 11', region: 'South East' },
-    { name: 'Lib Dem stronghold 12', region: 'South East' },
-    { name: 'Lib Dem stronghold 13', region: 'Greater London' },
-    { name: 'Lib Dem stronghold 14', region: 'Greater London' },
-    { name: 'Lib Dem stronghold 15', region: 'Scotland' },
-    { name: 'Lib Dem stronghold 16', region: 'Scotland' },
-    { name: 'Lib Dem stronghold 17', region: 'North West' },
-    { name: 'Lib Dem stronghold 18', region: 'North West' },
-    { name: 'Lib Dem stronghold 19', region: 'Yorkshire and the Humber' },
-    { name: 'Lib Dem stronghold 20', region: 'Yorkshire and the Humber' },
-    { name: 'Lib Dem stronghold 21', region: 'East Midlands' },
-    { name: 'Lib Dem stronghold 22', region: 'West Midlands' },
-    { name: 'Lib Dem stronghold 23', region: 'East of England' },
-    { name: 'Lib Dem stronghold 24', region: 'East of England' },
-    { name: 'Lib Dem stronghold 25', region: 'North East' },
-  ],
-  'safe-plaid': [
-    { name: 'Caerphilly', region: 'Wales' },
-    { name: 'Bridgend', region: 'Wales' },
-    { name: 'Ogmore', region: 'Wales' },
-    { name: 'Ceredigion', region: 'Wales' },
-    { name: 'Carmarthenshire East', region: 'Wales' },
-    { name: 'Carmarthenshire West', region: 'Wales' },
-    { name: 'Carmarthen East and Dinefwr', region: 'Wales' },
-    { name: 'Pembrokeshire', region: 'Wales' },
-    { name: 'Swansea West', region: 'Wales' },
-    { name: 'Neath', region: 'Wales' },
-  ],
-  'safe-dup': [
-    { name: 'East Londonderry', region: 'Northern Ireland' },
-    { name: 'Lagan Valley', region: 'Northern Ireland' },
-    { name: 'North Antrim', region: 'Northern Ireland' },
-    { name: 'South Antrim', region: 'Northern Ireland' },
-    { name: 'Strangford', region: 'Northern Ireland' },
-    { name: 'Upper Bann', region: 'Northern Ireland' },
-    { name: 'South Down', region: 'Northern Ireland' },
-    { name: 'North Down', region: 'Northern Ireland' },
-  ],
-  'safe-sinn-fein': [
-    { name: 'Belfast East', region: 'Northern Ireland' },
-    { name: 'Belfast North', region: 'Northern Ireland' },
-    { name: 'Belfast South', region: 'Northern Ireland' },
-    { name: 'Belfast West', region: 'Northern Ireland' },
-    { name: 'Mid Ulster', region: 'Northern Ireland' },
-    { name: 'Newry and Armagh', region: 'Northern Ireland' },
-    { name: 'West Tyrone', region: 'Northern Ireland' },
-  ],
-  'safe-green': [
-    { name: 'Green stronghold 1', region: 'Greater London' },
-    { name: 'Green stronghold 2', region: 'Greater London' },
-    { name: 'Green stronghold 3', region: 'South East' },
-    { name: 'Green stronghold 4', region: 'South East' },
-    { name: 'Green stronghold 5', region: 'South West' },
-  ]
-}
+const ROWS = `
+Aberafan Maesteg|4|l|t
+Aberdeen North|5|s|t
+Aberdeen South|5|s|t
+Aberdeenshire North and Moray East|5|s|r
+Airdrie and Shotts|5|s|t
+Aldershot|1|m|t
+Aldridge-Brownhills|2|m|t
+Alloa and Grangemouth|5|s|t
+Altrincham and Sale West|3|m|t
+Alyn and Deeside|4|l|t
+Amber Valley|2|l|t
+Angus and Perthshire Glens|5|s|r
+Arbroath and Broughty Ferry|5|s|r
+Argyll, Bute and South Lochaber|5|s|r
+Arundel and South Downs|1|c|r
+Ashfield|2|l|t
+Ashford|1|c|t
+Ashton-under-Lyne|3|l|c
+Aylesbury|1|c|t
+Ayr, Carrick and Cumnock|5|s|r
+Banbury|1|c|r
+Bangor Aberconwy|4|c|r
+Barking|0|m|c
+Barnsley North|3|m|t
+Barnsley South|3|m|t
+Barrow and Furness|3|c|r
+Basildon and Billericay|1|m|t
+Basingstoke|1|c|t
+Bassetlaw|3|l|r
+Bath|1|d|t
+Bathgate and Linlithgow|5|s|t
+Battersea|0|c|c
+Beaconsfield|1|m|t
+Beckenham and Penge|0|m|c
+Bedford|2|l|c
+Belfast East|6|n|t
+Belfast North|6|n|t
+Belfast South and Mid Down|6|n|t
+Belfast West|6|n|c
+Bermondsey and Old Southwark|0|c|c
+Berwickshire, Roxburgh and Selkirk|5|s|r
+Bethnal Green and Stepney|0|m|c
+Beverley and Holderness|3|c|r
+Bexhill and Battle|1|c|r
+Bexleyheath and Crayford|0|m|c
+Bicester and Woodstock|1|c|r
+Birkenhead|3|m|c
+Birmingham Edgbaston|2|l|c
+Birmingham Erdington|2|l|c
+Birmingham Hall Green and Moseley|2|l|c
+Birmingham Hodge Hill and Solihull North|2|l|c
+Birmingham Ladywood|2|l|c
+Birmingham Northfield|2|l|c
+Birmingham Perry Barr|2|l|c
+Birmingham Selly Oak|2|l|c
+Birmingham Yardley|2|l|c
+Bishop Auckland|3|l|r
+Blackburn|3|l|c
+Blackley and Middleton South|3|l|c
+Blackpool North and Fleetwood|3|l|c
+Blackpool South|3|l|c
+Blaenau Gwent and Rhymney|4|l|t
+Blaydon and Consett|3|m|t
+Blyth and Ashington|3|m|t
+Bognor Regis and Littlehampton|1|m|t
+Bolsover|2|l|t
+Bolton North East|3|l|c
+Bolton South and Walkden|3|l|c
+Bolton West|3|m|t
+Bootle|3|l|c
+Boston and Skegness|2|c|r
+Bournemouth East|1|l|c
+Bournemouth West|1|l|c
+Bracknell|1|c|t
+Bradford East|3|l|c
+Bradford South|3|l|t
+Bradford West|3|l|c
+Braintree|1|m|r
+Brecon, Radnor and Cwm Tawe|4|c|r
+Brent East|0|l|c
+Brent West|0|l|c
+Brentford and Isleworth|0|c|c
+Brentwood and Ongar|1|c|r
+Bridgend|4|l|t
+Bridgwater|1|c|r
+Bridlington and The Wolds|3|c|r
+Brigg and Immingham|3|c|r
+Brighton Kemptown and Peacehaven|1|l|c
+Brighton Pavilion|1|g|c
+Bristol Central|1|g|c
+Bristol East|1|c|c
+Bristol North East|1|c|c
+Bristol North West|1|c|c
+Bristol South|1|c|c
+Broadland and Fakenham|2|c|r
+Bromley and Biggin Hill|0|m|t
+Bromsgrove|2|c|t
+Broxbourne|1|m|t
+Broxtowe|2|l|t
+Buckingham and Bletchley|1|c|r
+Burnley|3|l|t
+Burton and Uttoxeter|2|m|t
+Bury North|3|m|t
+Bury South|3|l|c
+Bury St Edmunds and Stowmarket|2|c|r
+Caerfyrddin|4|p|r
+Caerphilly|4|l|t
+Caithness, Sutherland and Easter Ross|5|d|r
+Calder Valley|3|c|r
+Camborne and Redruth|1|c|r
+Cambridge|2|c|c
+Cannock Chase|2|l|t
+Canterbury|1|c|t
+Cardiff East|4|l|c
+Cardiff North|4|l|t
+Cardiff South and Penarth|4|l|t
+Cardiff West|4|l|t
+Carlisle|3|l|r
+Carshalton and Wallington|0|d|c
+Castle Point|1|m|t
+Central Ayrshire|5|s|t
+Central Devon|1|c|r
+Central Suffolk and North Ipswich|2|c|r
+Ceredigion Preseli|4|p|r
+Chatham and Aylesford|1|m|t
+Cheadle|3|d|c
+Chelmsford|1|d|c
+Chelsea and Fulham|0|c|c
+Cheltenham|1|d|c
+Chesham and Amersham|1|m|t
+Chester North and Neston|2|m|t
+Chester South and Eddisbury|2|c|r
+Chesterfield|2|l|t
+Chichester|1|c|r
+Chingford and Woodford Green|0|l|c
+Chippenham|1|c|r
+Chipping Barnet|0|c|c
+Chorley|3|m|t
+Christchurch|1|c|t
+Cities of London and Westminster|0|c|c
+City of Durham|3|m|t
+Clacton|1|m|t
+Clapham and Brixton Hill|0|l|c
+Clwyd East|4|c|r
+Clwyd North|4|l|t
+Coatbridge and Bellshill|5|s|t
+Colchester|1|c|c
+Colne Valley|3|l|t
+Congleton|2|l|t
+Corby and East Northamptonshire|2|c|r
+Coventry East|2|l|c
+Coventry North West|2|l|c
+Coventry South|2|l|c
+Cowdenbeath and Kirkcaldy|5|s|t
+Cramlington and Killingworth|3|m|t
+Crawley|1|m|t
+Crewe and Nantwich|2|m|t
+Croydon East|0|l|c
+Croydon South|0|c|c
+Croydon West|0|l|c
+Cumbernauld and Kirkintilloch|5|s|t
+Dagenham and Rainham|0|m|c
+Darlington|3|l|t
+Dartford|0|c|t
+Daventry|2|c|r
+Derby North|2|l|c
+Derby South|2|l|c
+Derbyshire Dales|2|c|r
+Dewsbury and Batley|3|l|t
+Didcot and Wantage|1|c|r
+Doncaster Central|3|l|t
+Doncaster East and the Isle of Axholme|3|c|r
+Doncaster North|3|l|t
+Dorking and Horley|1|c|r
+Dover and Deal|1|c|t
+Droitwich and Evesham|2|c|r
+Dudley|2|c|c
+Dulwich and West Norwood|0|c|c
+Dumfries and Galloway|5|s|r
+Dumfriesshire, Clydesdale and Tweeddale|5|s|r
+Dundee Central|5|s|c
+Dunfermline and Dollar|5|s|r
+Dunstable and Leighton Buzzard|1|m|t
+Dwyfor Meirionnydd|4|p|r
+Ealing Central and Acton|0|c|c
+Ealing North|0|c|c
+Ealing Southall|0|l|c
+Earley and Woodley|1|m|t
+Easington|3|l|t
+East Antrim|6|n|r
+East Grinstead and Uckfield|1|c|r
+East Ham|0|l|c
+East Hampshire|1|c|r
+East Kilbride and Strathaven|5|s|r
+East Londonderry|6|n|r
+East Renfrewshire|5|s|t
+East Surrey|1|c|r
+East Thanet|1|l|c
+East Wiltshire|1|c|r
+East Worthing and Shoreham|1|m|t
+Eastbourne|1|d|c
+Eastleigh|1|d|t
+Edinburgh East and Musselburgh|5|s|c
+Edinburgh North and Leith|5|s|c
+Edinburgh South|5|s|c
+Edinburgh South West|5|s|t
+Edinburgh West|5|d|t
+Edmonton and Winchmore Hill|0|l|c
+Ellesmere Port and Bromborough|2|m|c
+Eltham and Chislehurst|0|c|c
+Ely and East Cambridgeshire|2|c|r
+Enfield North|0|c|c
+Epping Forest|1|c|t
+Epsom and Ewell|0|c|t
+Erewash|2|l|t
+Erith and Thamesmead|0|m|c
+Esher and Walton|0|d|t
+Exeter|1|c|c
+Exmouth and Exeter East|1|m|t
+Falkirk|5|s|t
+Fareham and Waterlooville|1|m|t
+Farnham and Bordon|1|m|t
+Faversham and Mid Kent|1|c|r
+Feltham and Heston|0|m|c
+Fermanagh and South Tyrone|6|n|r
+Filton and Bradley Stoke|1|m|t
+Finchley and Golders Green|0|c|c
+Folkestone and Hythe|1|c|t
+Forest of Dean|1|c|r
+Foyle|6|n|t
+Frome and East Somerset|1|d|r
+Fylde|3|m|t
+Gainsborough|3|m|r
+Gateshead Central and Whickham|3|l|c
+Gedling|2|l|t
+Gillingham and Rainham|1|m|c
+Glasgow East|5|s|c
+Glasgow North|5|s|c
+Glasgow North East|5|s|c
+Glasgow South|5|s|c
+Glasgow South West|5|s|c
+Glasgow West|5|s|c
+Glastonbury and Somerton|1|c|r
+Glenrothes and Mid Fife|5|s|t
+Gloucester|1|c|c
+Godalming and Ash|1|c|r
+Goole and Pocklington|3|c|r
+Gordon and Buchan|5|s|r
+Gorton and Denton|3|l|c
+Gosport|1|l|c
+Gower|4|c|r
+Grantham and Bourne|2|c|r
+Gravesham|1|c|t
+Great Grimsby and Cleethorpes|3|l|c
+Great Yarmouth|2|c|t
+Greenwich and Woolwich|0|l|c
+Guildford|1|d|t
+Hackney North and Stoke Newington|0|m|c
+Hackney South and Shoreditch|0|m|c
+Halesowen|2|l|c
+Halifax|3|m|t
+Hamble Valley|1|m|t
+Hamilton and Clyde Valley|5|s|r
+Hammersmith and Chiswick|0|c|c
+Hampstead and Highgate|0|l|c
+Harborough, Oadby and Wigston|2|m|t
+Harlow|1|m|t
+Harpenden and Berkhamsted|1|c|t
+Harrogate and Knaresborough|3|d|t
+Harrow East|0|c|c
+Harrow West|0|c|c
+Hartlepool|3|l|t
+Harwich and North Essex|1|m|r
+Hastings and Rye|1|c|t
+Havant|1|m|t
+Hayes and Harlington|0|c|t
+Hazel Grove|3|d|t
+Hemel Hempstead|1|m|t
+Hendon|0|c|c
+Henley and Thame|1|c|r
+Hereford and South Herefordshire|1|c|r
+Herne Bay and Sandwich|1|m|t
+Hertford and Stortford|1|c|t
+Hertsmere|1|c|t
+Hexham|3|l|r
+Heywood and Middleton North|3|l|t
+High Peak|3|l|r
+Hinckley and Bosworth|2|c|r
+Hitchin|1|m|t
+Holborn and St Pancras|0|m|c
+Honiton and Sidmouth|1|c|r
+Hornchurch and Upminster|0|m|t
+Hornsey and Friern Barnet|0|l|c
+Horsham|1|c|r
+Houghton and Sunderland South|3|l|t
+Hove and Portslade|1|l|c
+Huddersfield|3|l|t
+Huntingdon|2|c|r
+Hyndburn|3|l|t
+Ilford North|0|l|c
+Ilford South|0|m|c
+Inverclyde and Renfrewshire West|5|s|t
+Inverness, Skye and West Ross-shire|5|s|r
+Ipswich|1|l|c
+Isle of Wight East|1|c|t
+Isle of Wight West|1|c|r
+Islington North|0|m|c
+Islington South and Finsbury|0|m|c
+Jarrow and Gateshead East|3|l|c
+Keighley and Ilkley|3|m|t
+Kenilworth and Southam|2|c|r
+Kensington and Bayswater|0|c|c
+Kettering|2|c|r
+Kilmarnock and Loudoun|5|s|r
+Kingston and Surbiton|0|d|c
+Kingston upon Hull East|3|l|c
+Kingston upon Hull North and Cottingham|3|l|c
+Kingston upon Hull West and Haltemprice|3|l|c
+Kingswinford and South Staffordshire|2|m|t
+Knowsley|3|m|t
+Lagan Valley|6|n|r
+Lancaster and Wyre|3|l|r
+Leeds Central and Headingley|3|l|c
+Leeds East|3|l|t
+Leeds North East|3|l|c
+Leeds North West|3|l|t
+Leeds South|3|l|c
+Leeds South West and Morley|3|l|t
+Leeds West and Pudsey|3|l|c
+Leicester East|2|c|c
+Leicester South|2|c|c
+Leicester West|2|c|c
+Leigh and Atherton|3|l|t
+Lewes|1|d|r
+Lewisham East|0|c|c
+Lewisham North|0|c|c
+Lewisham West and East Dulwich|0|c|c
+Leyton and Wanstead|0|l|c
+Lichfield|2|l|r
+Lincoln|2|m|t
+Liverpool Garston|3|l|c
+Liverpool Riverside|3|l|c
+Liverpool Walton|3|m|c
+Liverpool Wavertree|3|l|c
+Liverpool West Derby|3|l|c
+Livingston|5|s|t
+Llanelli|4|c|r
+Lothian East|5|s|r
+Loughborough|2|m|t
+Louth and Horncastle|3|c|r
+Lowestoft|2|m|t
+Luton North|1|l|c
+Luton South and South Bedfordshire|1|m|t
+Macclesfield|2|l|r
+Maidenhead|1|m|t
+Maidstone and Malling|1|m|t
+Makerfield|3|m|t
+Maldon|1|c|r
+Manchester Central|3|l|c
+Manchester Rusholme|3|l|c
+Manchester Withington|3|l|c
+Mansfield|2|l|t
+Melksham and Devizes|1|c|r
+Melton and Syston|2|c|r
+Meriden and Solihull East|2|m|t
+Merthyr Tydfil and Aberdare|4|l|t
+Mid Bedfordshire|1|c|r
+Mid Buckinghamshire|1|c|r
+Mid Cheshire|2|m|t
+Mid Derbyshire|2|m|t
+Mid Dorset and North Poole|1|c|r
+Mid Dunbartonshire|5|d|t
+Mid Leicestershire|2|m|t
+Mid Norfolk|2|c|r
+Mid Sussex|1|c|t
+Mid Ulster|6|n|r
+Mid and South Pembrokeshire|4|c|r
+Middlesbrough South and East Cleveland|3|l|t
+Middlesbrough and Thornaby East|3|l|c
+Midlothian|5|s|r
+Milton Keynes Central|1|m|t
+Milton Keynes North|2|m|t
+Mitcham and Morden|0|c|c
+Monmouthshire|4|c|r
+Montgomeryshire and Glyndwr|4|c|r
+Moray West, Nairn and Strathspey|5|s|r
+Morecambe and Lunesdale|3|c|r
+Motherwell, Wishaw and Carluke|5|s|t
+Na h-Eileanan an Iar|5|s|r
+Neath and Swansea East|4|l|t
+New Forest East|1|c|r
+New Forest West|1|c|r
+Newark|2|m|r
+Newbury|1|c|r
+Newcastle upon Tyne Central and West|3|l|c
+Newcastle upon Tyne East and Wallsend|3|l|c
+Newcastle upon Tyne North|3|l|c
+Newcastle-under-Lyme|2|l|t
+Newport East|4|l|t
+Newport West and Islwyn|4|l|t
+Newry and Armagh|6|n|r
+Newton Abbot|1|m|t
+Newton Aycliffe and Spennymoor|3|l|t
+Normanton and Hemsworth|3|l|t
+North Antrim|6|n|r
+North Ayrshire and Arran|5|s|r
+North Bedfordshire|2|c|r
+North Cornwall|1|c|r
+North Cotswolds|1|c|r
+North Devon|1|d|r
+North Dorset|1|c|r
+North Down|6|n|t
+North Durham|3|l|t
+North East Cambridgeshire|2|c|r
+North East Derbyshire|2|l|t
+North East Fife|5|d|r
+North East Hampshire|1|c|r
+North East Hertfordshire|1|c|r
+North East Somerset and Hanham|1|m|t
+North Herefordshire|2|g|r
+North Norfolk|2|d|r
+North Northumberland|3|c|r
+North Shropshire|2|c|r
+North Somerset|1|c|t
+North Warwickshire and Bedworth|2|c|r
+North West Cambridgeshire|2|c|r
+North West Essex|1|m|r
+North West Hampshire|1|c|r
+North West Leicestershire|2|c|t
+North West Norfolk|2|c|r
+Northampton North|2|c|c
+Northampton South|2|c|t
+Norwich North|2|m|c
+Norwich South|2|c|c
+Nottingham East|2|l|c
+Nottingham North and Kimberley|2|l|c
+Nottingham South|2|l|c
+Nuneaton|2|l|t
+Old Bexley and Sidcup|0|l|c
+Oldham East and Saddleworth|3|l|t
+Oldham West, Chadderton and Royton|3|l|c
+Orkney and Shetland|5|d|r
+Orpington|0|m|t
+Ossett and Denby Dale|3|m|t
+Oxford East|1|l|c
+Oxford West and Abingdon|1|d|t
+Paisley and Renfrewshire North|5|s|t
+Paisley and Renfrewshire South|5|s|t
+Peckham|0|m|c
+Pendle and Clitheroe|3|m|t
+Penistone and Stocksbridge|3|l|r
+Penrith and Solway|3|c|r
+Perth and Kinross-shire|5|s|r
+Peterborough|2|c|t
+Plymouth Moor View|1|l|c
+Plymouth Sutton and Devonport|1|c|c
+Pontefract, Castleford and Knottingley|3|m|t
+Pontypridd|4|l|t
+Poole|1|c|c
+Poplar and Limehouse|0|m|c
+Portsmouth North|1|l|c
+Portsmouth South|1|l|c
+Preston|3|l|c
+Putney|0|c|c
+Queen's Park and Maida Vale|0|l|c
+Rawmarsh and Conisbrough|3|m|t
+Rayleigh and Wickford|1|m|t
+Reading Central|1|l|c
+Reading West and Mid Berkshire|1|c|r
+Redcar|3|l|t
+Redditch|2|c|t
+Reigate|1|c|t
+Rhondda and Ogmore|4|l|t
+Ribble Valley|3|c|r
+Richmond Park|0|d|c
+Richmond and Northallerton|3|c|r
+Rochdale|3|l|t
+Rochester and Strood|1|m|t
+Romford|0|l|c
+Romsey and Southampton North|1|c|r
+Rossendale and Darwen|3|l|t
+Rother Valley|3|m|t
+Rotherham|3|m|t
+Rugby|2|l|t
+Ruislip, Northwood and Pinner|0|c|c
+Runcorn and Helsby|2|l|t
+Runnymede and Weybridge|1|m|t
+Rushcliffe|2|c|r
+Rutherglen|5|s|c
+Rutland and Stamford|2|c|r
+Salford|3|l|c
+Salisbury|1|c|r
+Scarborough and Whitby|3|l|r
+Scunthorpe|3|c|r
+Sefton Central|3|l|t
+Selby|3|c|r
+Sevenoaks|1|c|r
+Sheffield Brightside and Hillsborough|3|l|c
+Sheffield Central|3|l|c
+Sheffield Hallam|3|l|t
+Sheffield Heeley|3|l|c
+Sheffield South East|3|l|t
+Sherwood Forest|2|l|r
+Shipley|3|m|t
+Shrewsbury|2|c|r
+Sittingbourne and Sheppey|1|c|t
+Skipton and Ripon|3|m|r
+Sleaford and North Hykeham|2|m|r
+Slough|1|c|c
+Smethwick|2|l|c
+Solihull West and Shirley|2|l|c
+South Antrim|6|n|r
+South Basildon and East Thurrock|1|m|t
+South Cambridgeshire|2|d|r
+South Cotswolds|1|c|r
+South Derbyshire|2|c|r
+South Devon|1|m|r
+South Dorset|1|c|r
+South Down|6|n|r
+South East Cornwall|1|m|r
+South Holland and The Deepings|2|m|r
+South Leicestershire|2|c|r
+South Norfolk|2|c|r
+South Northamptonshire|2|c|r
+South Ribble|3|l|t
+South Shields|3|l|c
+South Shropshire|2|c|r
+South Suffolk|1|c|r
+South West Devon|1|m|r
+South West Hertfordshire|1|m|t
+South West Norfolk|2|c|r
+South West Wiltshire|1|c|r
+Southampton Itchen|1|l|c
+Southampton Test|1|l|c
+Southend East and Rochford|1|m|t
+Southend West and Leigh|1|m|c
+Southgate and Wood Green|0|m|c
+Southport|3|l|t
+Spelthorne|0|m|t
+Spen Valley|3|m|t
+St Albans|1|d|t
+St Austell and Newquay|1|c|r
+St Helens North|3|m|t
+St Helens South and Whiston|3|m|t
+St Ives|1|d|r
+St Neots and Mid Cambridgeshire|2|c|r
+Stafford|2|l|r
+Staffordshire Moorlands|2|c|r
+Stalybridge and Hyde|3|l|t
+Stevenage|1|m|t
+Stirling and Strathallan|5|s|r
+Stockport|3|l|c
+Stockton North|3|l|t
+Stockton West|3|m|t
+Stoke-on-Trent Central|2|l|c
+Stoke-on-Trent North|2|l|t
+Stoke-on-Trent South|2|l|t
+Stone, Great Wyrley and Penkridge|2|l|r
+Stourbridge|2|l|c
+Strangford|6|n|r
+Stratford and Bow|0|l|c
+Stratford-on-Avon|2|c|r
+Streatham and Croydon North|0|c|c
+Stretford and Urmston|3|l|c
+Stroud|1|m|r
+Suffolk Coastal|2|c|r
+Sunderland Central|3|l|c
+Surrey Heath|1|c|t
+Sussex Weald|1|c|r
+Sutton Coldfield|2|m|t
+Sutton and Cheam|0|d|c
+Swansea West|4|p|c
+Swindon North|1|m|t
+Swindon South|1|l|c
+Tamworth|2|l|t
+Tatton|2|c|r
+Taunton and Wellington|1|c|r
+Telford|2|c|t
+Tewkesbury|1|c|r
+The Wrekin|2|c|r
+Thirsk and Malton|3|c|r
+Thornbury and Yate|1|d|r
+Thurrock|0|m|t
+Tipton and Wednesbury|2|l|c
+Tiverton and Minehead|1|c|r
+Tonbridge|1|c|r
+Tooting|0|c|c
+Torbay|1|d|c
+Torfaen|4|l|t
+Torridge and Tavistock|1|c|r
+Tottenham|0|m|c
+Truro and Falmouth|1|c|r
+Tunbridge Wells|1|c|t
+Twickenham|0|d|c
+Tynemouth|3|l|c
+Upper Bann|6|n|r
+Uxbridge and South Ruislip|0|c|c
+Vale of Glamorgan|4|c|r
+Vauxhall and Camberwell Green|0|l|c
+Wakefield and Rothwell|3|m|t
+Wallasey|3|m|c
+Walsall and Bloxwich|2|l|c
+Walthamstow|0|l|c
+Warrington North|3|l|t
+Warrington South|3|l|t
+Warwick and Leamington|2|l|t
+Washington and Gateshead South|3|m|t
+Watford|0|m|c
+Waveney Valley|2|g|r
+Weald of Kent|1|c|r
+Wellingborough and Rushden|2|c|t
+Wells and Mendip Hills|1|d|r
+Welwyn Hatfield|1|m|t
+West Aberdeenshire and Kincardine|5|s|r
+West Bromwich|2|l|c
+West Dorset|1|c|r
+West Dunbartonshire|5|s|t
+West Ham and Beckton|0|l|c
+West Lancashire|3|c|r
+West Suffolk|2|c|r
+West Tyrone|6|n|r
+West Worcestershire|2|c|r
+Westmorland and Lonsdale|3|d|r
+Weston-super-Mare|1|c|t
+Wetherby and Easingwold|3|c|r
+Whitehaven and Workington|3|c|r
+Widnes and Halewood|3|l|t
+Wigan|3|l|t
+Wimbledon|0|d|c
+Winchester|1|d|r
+Windsor|1|c|t
+Wirral West|3|l|t
+Witham|1|c|r
+Witney|1|c|r
+Woking|1|d|t
+Wokingham|1|c|t
+Wolverhampton North East|2|l|c
+Wolverhampton South East|2|l|c
+Wolverhampton West|2|l|c
+Worcester|2|l|c
+Worsley and Eccles|3|m|t
+Worthing West|1|c|t
+Wrexham|4|c|r
+Wycombe|1|c|t
+Wyre Forest|2|m|t
+Wythenshawe and Sale East|3|l|c
+Yeovil|1|d|r
+Ynys Môn|4|p|r
+York Central|3|l|c
+York Outer|3|l|r
+`
 
-function buildConstituencies() {
-  const constituencies = []
-  let seatIdx = 0
-
-  for (const [lean, constituencyList] of Object.entries(REAL_CONSTITUENCIES)) {
-    for (const constData of constituencyList) {
-      seatIdx += 1
-      constituencies.push({
-        id: `seat_${seatIdx}`,
-        name: constData.name,
-        region: constData.region,
-        electorate: 65000 + ((seatIdx * 137) % 25000),
-        lean
-      })
-    }
-  }
-
-  return constituencies
-}
-
-export const CONSTITUENCIES = buildConstituencies()
+export const CONSTITUENCIES = ROWS.trim().split('\n').map((row, i) => {
+  const [name, region, lean, kind] = row.split('|')
+  return { id: `seat_${i + 1}`, name, region: REGIONS[region], lean: LEANS[lean], kind: KINDS[kind] }
+})

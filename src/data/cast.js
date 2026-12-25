@@ -65,5 +65,20 @@ export const SUCCESSOR_NAMES = [
   'Kevin Nash',
   'Laura Bennett',
   'Michael Parsons',
-  'Natalie York'
+  'Natalie York',
+  'Owen Marsh',
+  'Priscilla Dane',
+  'Rafiq Ahmed',
+  'Sophie Gallagher',
+  'Thomas Brandt',
+  'Una Fitzgerald',
+  'Victor Osei',
+  'Yvonne Clarke'
 ]
+
+// The other side of the House when Labour is the one facing you.
+export const LABOUR_CAST = GOV_CAST.map((m, i) => ({
+  ...m,
+  party: 'labour',
+  name: ['Gareth Lowe', 'Miriam Stott', 'Dean Ackroyd', 'Farah Siddiqui', 'Colin Brierley'][i]
+}))

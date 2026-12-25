@@ -22,13 +22,14 @@ export default function PMQCard() {
       <div className="decision-body">
         <p className="kind">Prime Minister's Questions, exchange {exchangeIdx + 1} of {session.exchanges.length}</p>
         <h2>{session.topic}</h2>
-        {history.length === 0 && <><p>{session.dynamicContext || session.context}</p><p className="muted">{STANDING[standing] ?? STANDING.minor}</p></>}
+        {session.asPM && current && <blockquote className="question"><b>{session.leader}</b>{current.question}</blockquote>}
+        {history.length === 0 && <><p>{session.dynamicContext || session.context}</p>{!session.asPM && <p className="muted">{STANDING[standing] ?? STANDING.minor}</p>}</>}
         {history.length > 0 && (
           <div className="hansard-exchange">
             {history.map((h, idx) => (
               <div key={idx}>
-                <p className="you">{h.question}</p>
-                <p className="pm">{h.pmResponse}</p>
+                <p className={session.asPM ? 'pm' : 'you'}>{h.question}</p>
+                <p className={session.asPM ? 'you' : 'pm'}>{h.pmResponse}</p>
               </div>
             ))}
           </div>

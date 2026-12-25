@@ -18,6 +18,11 @@ export function decideElectionCall(G, rng = Math.random) {
     return true
   }
 
+  // As Prime Minister the date is yours to choose, up to the legal limit.
+  if (G.inPower) {
+    return false
+  }
+
   // Never call before minimum threshold (2 years).
   if (weeksSinceStart < MIN_WEEKS_FOR_ANY_CALL) {
     return false

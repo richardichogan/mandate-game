@@ -120,6 +120,10 @@ button:disabled { cursor: default; }
 .prompt h2 { font-size: 21px; }
 .prompt .btn { background: #fff; color: var(--green-deep); margin-top: 6px; }
 
+.question { border-left: 3px solid var(--green-deep); padding: 4px 0 4px 12px; }
+.question b { display: block; font-size: 14px; }
+.picker { min-width: 0; min-height: 46px; padding: 0 10px; border-radius: 6px; border: 1px solid #8fa39b; background: #fff; font: 400 16px var(--font); color: var(--ink); }
+
 /* Weekly plan */
 .planbar { display: flex; gap: 3px; height: 30px; }
 .planbar span { background: var(--green); flex-basis: 0; transition: flex-grow .3s ease; }

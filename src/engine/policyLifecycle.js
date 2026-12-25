@@ -28,7 +28,8 @@ function rebelDragFactor(rebels) {
 
 export function advancePolicyLifecycle(G) {
   const lifecycle = { ...(G.policyLifecycle ?? {}) }
-  const playerSeats = G.seatsActual?.[G.startType] ?? G.seatsActual?.player ?? 0
+  const partnerSeats = (G.coalition?.partners ?? []).reduce((n, id) => n + (G.seatsActual?.[id] ?? 0), 0)
+  const playerSeats = (G.seatsActual?.player ?? 0) + partnerSeats
   const majFactor = majorityFactor(G.commonsEffectiveSize, playerSeats)
   const rebelFactor = rebelDragFactor(G.rebels)
 
@@ -54,7 +55,7 @@ export function advancePolicyLifecycle(G) {
     if (current.status === 'lords') {
       const riskFactor = lordsRiskFactor(lordsRisk)
       const advanceProb = baseProb * riskFactor
-      const stallProb = 0.04 * (1 / riskFactor)
+      const stallProb = 0.012 * (1 / riskFactor)
       if (roll < advanceProb) {
         nextStatus = 'royal_assent'
         weeksInStatus = 0
@@ -67,7 +68,7 @@ export function advancePolicyLifecycle(G) {
         // Skip lords stage entirely for Money Bills per Parliament Act convention
         nextStatus = govStance?.isMoneyBill ? 'royal_assent' : 'lords'
         weeksInStatus = 0
-      } else if (roll > 0.98) {
+      } else if (roll > 0.995) {
         nextStatus = 'withdrawn'
         weeksInStatus = 0
       }

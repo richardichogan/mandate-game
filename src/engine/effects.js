@@ -6,6 +6,9 @@ import { BOUNDS } from './economy.js'
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
 
+// Gains get harder the higher you already are, so nothing reaches the ceiling by habit.
+const taper = (current, change, ceiling = 85) => (change > 0 ? change * Math.min(1, Math.max(0.08, (ceiling - current) / 30)) : change)
+
 const STAT_KEYS = ['charisma', 'economics', 'media', 'party', 'vision']
 
 export function applyEffect(G, effect) {
@@ -13,11 +16,11 @@ export function applyEffect(G, effect) {
   const out = {}
 
   if (typeof effect.polls === 'number') {
-    out.polls = clamp(G.polls + effect.polls, 3, 55)
+    out.polls = clamp(G.polls + taper(G.polls, effect.polls, 50), 3, 55)
   }
 
   if (typeof effect.trust === 'number') {
-    out.trust = clamp(G.trust + effect.trust, 5, 95)
+    out.trust = clamp(G.trust + taper(G.trust, effect.trust), 5, 95)
   }
 
   if (typeof effect.competence === 'number') {
@@ -25,7 +28,7 @@ export function applyEffect(G, effect) {
   }
 
   if (typeof effect.partyMorale === 'number') {
-    out.partyMorale = clamp((G.partyMorale ?? 60) + effect.partyMorale, 5, 95)
+    out.partyMorale = clamp((G.partyMorale ?? 60) + taper(G.partyMorale ?? 60, effect.partyMorale), 5, 95)
   }
 
   if (typeof effect.funds === 'number') {
@@ -36,7 +39,7 @@ export function applyEffect(G, effect) {
   let hasStatDelta = false
   for (const key of STAT_KEYS) {
     if (typeof effect[key] === 'number') {
-      statDelta[key] = clamp(G.stats[key] + effect[key], 5, 95)
+      statDelta[key] = clamp(G.stats[key] + taper(G.stats[key], effect[key]), 5, 95)
       hasStatDelta = true
     }
   }

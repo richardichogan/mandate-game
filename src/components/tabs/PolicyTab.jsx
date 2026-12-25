@@ -6,6 +6,7 @@ import { Meter, Section, Segments } from '../ui/Bits'
 import Manifesto from './Manifesto'
 import Projects from './Projects'
 
+const BILL = { manifesto: 'Being drafted', drafted: 'Drafted', tabled: 'Before the Commons', committee: 'In committee', lords: 'In the Lords', royal_assent: 'Law, being delivered', enacted: 'Law, being delivered', stalled: 'Stalled. Pick a plan again to retry', withdrawn: 'Withdrawn. Pick a plan again to retry' }
 const LEANS = { left: 'Leans left', centre: 'Centre ground', right: 'Leans right' }
 const topBlocs = (area) => Object.entries(area.blocs).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => BLOC_LABELS[k] ?? k)
 
@@ -23,10 +24,12 @@ function Pledges() {
             const isOpen = openArea === area.id
             const stances = G.inPower ? area.govStances : area.oppStances
             const chosen = stances.find((s) => s.id === G.policies[area.id])
+            const stage = G.inPower && chosen ? BILL[G.policyLifecycle?.[area.id]?.status ?? 'manifesto'] : null
+            const promise = G.inPower && !chosen ? area.oppStances.find((s) => s.id === G.manifesto?.[area.id])?.name : null
             return (
               <div key={area.id} className={`area${chosen ? ' set' : ''}`}>
                 <button className="area-head" aria-expanded={isOpen} onClick={() => setOpenArea(isOpen ? null : area.id)}>
-                  <span><b>{area.label}</b><small>{chosen?.name ?? `Matters most to ${topBlocs(area).join(' and ').toLowerCase()}`}</small></span>
+                  <span><b>{area.label}</b><small>{chosen ? `${chosen.name}${stage ? `. ${stage}` : ''}` : promise ? `Promised: ${promise}` : `Matters most to ${topBlocs(area).join(' and ').toLowerCase()}`}</small></span>
                   <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 4.5 7 9.5 12 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>
                 </button>
                 {isOpen && (
@@ -45,7 +48,7 @@ function Pledges() {
           })}
         </div>
       </Section>
-      {G.inPower && (
+      {G.inPower && Object.keys(G.govPerformance).length > 0 && (
         <Section title="Delivery" aside={`£${G.economy.headroom.toFixed(1)}bn headroom`}>
           {Object.entries(G.govPerformance).map(([id, score]) => (
             <Meter key={id} label={POLICY_AREAS.find((a) => a.id === id)?.label ?? id} value={score} color={score < 40 ? 'var(--down)' : 'var(--up)'} mark={40} />

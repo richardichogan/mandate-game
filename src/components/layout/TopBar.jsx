@@ -28,8 +28,8 @@ export default function TopBar() {
       </div>
       <div className="race">
         <div className="race-figs">
-          <p><b>{G.polls.toFixed(1)}%</b><span>You{change !== 0 && <>, <Delta value={change} /> in 4 weeks</>}</span></p>
-          <p><b>{G.govPolls.toFixed(1)}%</b><span>Government</span></p>
+          <p><b>{G.polls.toFixed(1)}%</b><span>{G.inPower ? 'You, in government' : 'You'}{change !== 0 && <>, <Delta value={change} /> in 4 weeks</>}</span></p>
+          <p><b>{G.govPolls.toFixed(1)}%</b><span>{G.inPower ? 'Opposition' : 'Government'}</span></p>
         </div>
         <div className="race-track" aria-hidden="true">
           <span className="race-gap" style={{ left: at(Math.min(G.polls, G.govPolls)), width: at(Math.abs(G.polls - G.govPolls)) }} />

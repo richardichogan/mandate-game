@@ -28,6 +28,7 @@ function GameOver({ G }) {
           <li><span>Time as leader</span><b>{weeksText(G.weeksElapsed ?? 0)}</b></li>
           <li><span>Final poll share</span><b>{G.polls.toFixed(1)}%</b></li>
           <li><span>Seats held</span><b>{G.seatsActual?.player ?? 0}</b></li>
+          <li><span>Elections won</span><b>{G.terms ?? 0}</b></li>
         </ul>
         <button className="btn wide big" onClick={quitToMenu}>Start again</button>
       </div>

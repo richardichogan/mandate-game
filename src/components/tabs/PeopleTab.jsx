@@ -22,7 +22,7 @@ function Leader({ G }) {
     <>
       <div className="leader">
         <Avatar initials={G.leaderInitials} name={G.leaderName || G.party} color={G.partyColor} size={64} />
-        <div><h2>{G.leaderName || 'The leader'}</h2><p>{G.party}, {money(G.funds)} in the bank, {G.seatsActual?.player ?? 0} MPs</p></div>
+        <div><h2>{G.leaderName || 'The leader'}</h2><p>{G.party}, {money(G.funds)} in the bank, {G.seatsActual?.player ?? 0} MPs{G.councillors != null ? `, ${G.councillors} councillors` : ''}{G.terms ? `. Elections won: ${G.terms}` : ''}</p></div>
       </div>
       <Section title="Your position">
         <Meter label="Leadership security" value={security} mark={35} color={security < 35 ? 'var(--down)' : security < 45 ? 'var(--warn)' : 'var(--up)'} />
@@ -36,6 +36,22 @@ function Leader({ G }) {
         <p className="muted">Skills fade slowly if you stop using them.</p>
       </Section>
     </>
+  )
+}
+
+function Reshuffle({ G }) {
+  const replace = useGameStore((s) => s.replaceMinister)
+  const [id, setId] = useState('')
+  const wait = 8 - (G.weeksElapsed - (G.lastReshuffleWeek ?? -99))
+  if (wait > 0) return <p className="muted">You reshuffled recently. Wait {wait} more week{wait === 1 ? '' : 's'}.</p>
+  return (
+    <div className="row">
+      <select className="picker grow" aria-label="Choose someone to replace" value={id} onChange={(e) => setId(e.target.value)}>
+        <option value="">Choose someone to replace</option>
+        {G.shadowCabinet.map((m) => <option key={m.id} value={m.id}>{m.name}, {m.role}</option>)}
+      </select>
+      <button className="btn quiet" disabled={!id} onClick={() => { replace(id); setId('') }}>Replace</button>
+    </div>
   )
 }
 
@@ -60,10 +76,13 @@ export default function PeopleTab() {
         <>
           <Section title="Inner circle" aside="Relationship"><ul className="people">{RELATIONS.map((p) => <Person key={p.key} name={p.name} role={p.role} value={G.relations[p.key] ?? 50} color="#2f5d50" />)}</ul></Section>
           <Section title="Rebels" aside="Loyalty"><ul className="people">{(G.rebels ?? []).map((r) => <Person key={r.key} name={r.name} role={r.role} value={r.loyalty} color="#7a4a1f" note={`${r.wing} wing`} />)}</ul></Section>
-          <Section title="Shadow Cabinet" aside="Approval"><ul className="people">{(G.shadowCabinet ?? []).map((m) => <Person key={m.id} name={m.name} role={m.role} value={m.approval} color={G.partyColor} note={G.policies[m.areaId] ? '' : 'No pledge to defend yet'} />)}</ul></Section>
+          <Section title={G.inPower ? 'Cabinet' : 'Shadow Cabinet'} aside="Approval">
+            <ul className="people">{(G.shadowCabinet ?? []).map((m) => <Person key={m.id} name={m.name} role={m.role} value={m.approval} color={G.partyColor} note={G.policies[m.areaId] ? '' : G.inPower ? 'No delivery plan' : 'No pledge to defend yet'} />)}</ul>
+            <Reshuffle G={G} />
+          </Section>
         </>
       )}
-      {view === 'gov' && <Section title="The Cabinet" aside="Approval"><ul className="people">{(G.govCast ?? []).map((m) => <Person key={m.id} name={m.name} role={m.role} value={m.approval} color="#46525c" note={m.archetype} />)}</ul></Section>}
+      {view === 'gov' && <Section title={G.inPower ? 'The opposition front bench' : 'The Cabinet'} aside="Approval"><ul className="people">{(G.govCast ?? []).map((m) => <Person key={m.id} name={m.name} role={m.role} value={m.approval} color="#46525c" note={m.archetype} />)}</ul></Section>}
       {view === 'record' && <Record G={G} />}
     </>
   )

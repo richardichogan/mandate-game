@@ -3,6 +3,7 @@ import EventCard from '../events/EventCard'
 import PMQCard from '../events/PMQCard'
 import ResultCard from '../events/ResultCard'
 import WeeklyPlan from './WeeklyPlan'
+import GovernmentPanel, { CampaignBanner } from './GovernmentPanel'
 import { Section } from '../ui/Bits'
 import { POLICY_AREAS } from '../../data/policies'
 import { comingUp, weeksText } from '../../utils/format'
@@ -25,12 +26,13 @@ export default function BriefingTab() {
   return (
     <>
       <ResultCard />
+      <CampaignBanner />
       {hasPMQ && <PMQCard />}
       {events.map((event) => (
         <EventCard key={event.id} event={event} onChoice={(idx) => { resolveEvent(event.id, idx); window.scrollTo(0, 0) }} />
       ))}
 
-      {pledges === 0 && pendingEvents.length === 0 && (
+      {pledges === 0 && pendingEvents.length === 0 && !G.inPower && !G.campaign && (
         <div className="prompt">
           <h2>You have no policies yet</h2>
           <p>Voters move towards parties that stand for something. Start with one or two pledges.</p>
@@ -38,6 +40,7 @@ export default function BriefingTab() {
         </div>
       )}
 
+      <GovernmentPanel />
       <WeeklyPlan />
 
       <Section title="Coming up">
