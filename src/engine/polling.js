@@ -39,8 +39,8 @@ export function recalcPolls(G) {
 // The lift your opposition pledges give one voter group.
 export function liftFor(policies, bloc) {
   let lift = 0
-  for (const area of POLICY_AREAS) if (policies?.[area.id]) lift += (area.blocs[bloc] ?? 0) * 0.9
-  return Math.min(12, lift)
+  for (const area of POLICY_AREAS) if (policies?.[area.id]) lift += (area.blocs[bloc] ?? 0) * 0.6
+  return Math.min(8, lift)
 }
 
 // One week of public opinion. Everything here is pulled gently back towards an anchor:
@@ -71,7 +71,7 @@ export function driftPolls(G) {
   // Lose it for long enough and the floor sinks too.
   const nextBase = { ...blocBase }
   if (!inPower) {
-    for (const k of BLOC_KEYS) nextBase[k] = clamp(pull(blocBase[k] ?? 0, (blocs[k] ?? 0) - liftFor(policies, k), 0.006), 3, 55)
+    for (const k of BLOC_KEYS) nextBase[k] = clamp(pull(blocBase[k] ?? 0, (blocs[k] ?? 0) - liftFor(policies, k), G.startType === 'insurgent' ? 0.014 : 0.006), 3, 55)
   }
 
   // In government, weak delivery and stalled bills drag every week.
@@ -95,7 +95,9 @@ export function driftPolls(G) {
   // Broadcasters balance airtime: a jump in your coverage earns the government some too.
   const airtime = Math.max(0, (G.lastMediaShare ?? 0) - averageShare) * 0.05
   const skew = airtime > 0 ? computePressCoverage({ favoursPlayer: true, magnitude: airtime }, PRESS_OUTLETS) : 0
-  const govAnchor = (G.govPollBase ?? 38) + mood - squeeze
+  // Governments recover as polling day nears and voters weigh the risk of changing.
+  const swingback = inPower ? 0 : 5 * clamp(((G.weeksElapsed ?? 0) - (G.parliamentFirstSatWeek ?? 0) - 144) / 96, 0, 1)
+  const govAnchor = (G.govPollBase ?? 38) + mood - squeeze + swingback
   const govPolls = clamp(pull(G.govPolls, govAnchor, 0.05) + (Math.random() - 0.5) * 0.8 + airtime - skew, 15, 55)
 
   // Reputation and skills fade back if you stop working on them.

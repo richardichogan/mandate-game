@@ -8,8 +8,12 @@ export const partyName = (id, G) =>
 export const mainRivalId = (G) =>
   G.inPower ? G.rivalPartyId ?? 'labour' : G.governmentPartyId === 'labour' ? 'labour' : 'conservative'
 
+// Voters will not hand power to a party that will not say what it would do with it.
+export const PLEDGES_NEEDED = 5
+export const programmeGap = (G) => (G.inPower ? 0 : Math.max(0, PLEDGES_NEEDED - Object.keys(G.policies ?? {}).length))
+
 export function winnersFor(G, extra = {}) {
-  const shares = nationalShares({ player: G.polls, main: G.govPolls, mainId: mainRivalId(G) })
+  const shares = nationalShares({ player: Math.max(3, G.polls - programmeGap(G) * 1.3), main: G.govPolls, mainId: mainRivalId(G) })
   return seatWinners(shares, {
     startType: G.startType,
     ideology: G.ideology,

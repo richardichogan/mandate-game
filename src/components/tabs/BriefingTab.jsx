@@ -5,6 +5,7 @@ import ResultCard from '../events/ResultCard'
 import WeeklyPlan from './WeeklyPlan'
 import GovernmentPanel, { CampaignBanner } from './GovernmentPanel'
 import { Section } from '../ui/Bits'
+import { programmeGap, PLEDGES_NEEDED } from '../../engine/election'
 import { POLICY_AREAS } from '../../data/policies'
 import { comingUp, weeksText } from '../../utils/format'
 
@@ -38,6 +39,10 @@ export default function BriefingTab() {
           <p>Voters move towards parties that stand for something. Start with one or two pledges.</p>
           <button className="btn" onClick={() => setTab('policy')}>Choose a pledge</button>
         </div>
+      )}
+
+      {!G.inPower && pledges > 0 && programmeGap(G) > 0 && (
+        <p className="warning">Voters cannot yet tell what you stand for. Until you have {PLEDGES_NEEDED} pledges you will underperform on polling day. You have {pledges}. <button className="text-btn" onClick={() => setTab('policy')}>Add pledges</button></p>
       )}
 
       <GovernmentPanel />

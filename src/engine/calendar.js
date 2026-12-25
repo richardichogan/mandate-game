@@ -7,8 +7,8 @@ export const RECESS_PERIODS = [
   { name: 'Christmas', startMonth: 12, startWeek: 3, endMonth: 1, endWeek: 1 },
   { name: 'February half-term', startMonth: 2, startWeek: 2, endMonth: 2, endWeek: 3 },
   { name: 'Easter', startMonth: 4, startWeek: 1, endMonth: 4, endWeek: 2 },
-  { name: 'Whitsun/May half-term', startMonth: 5, startWeek: 4, endMonth: 6, endWeek: 1 },
-  { name: 'Summer', startMonth: 7, startWeek: 4, endMonth: 9, endWeek: 1 }
+  { name: 'Whitsun/May half-term', startMonth: 5, startWeek: 3, endMonth: 6, endWeek: 1 },
+  { name: 'Summer', startMonth: 7, startWeek: 3, endMonth: 9, endWeek: 1 }
 ]
 
 // isSittingWeek(date) → boolean

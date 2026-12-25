@@ -183,7 +183,13 @@ const TV_ROUND_TEMPLATES = {
   ]
 }
 
-function buildTvRoundEvent(show, areaLabel, format, roundIdx, totalRounds, weeksElapsed) {
+const IN_OFFICE_LINES = {
+  "Turn it back on the government's record": 'Compare it with what you inherited',
+  "Pivot to attacking the government's own record": 'Pivot to the mess you inherited',
+  'Why should anyone believe your party can actually deliver on': 'Why should anyone believe this government will deliver on'
+}
+
+function buildTvRoundEvent(show, areaLabel, format, roundIdx, totalRounds, weeksElapsed, inPower) {
   const template = TV_ROUND_TEMPLATES[format]?.[roundIdx - 1]
   if (!template) return null
   return {
@@ -192,9 +198,12 @@ function buildTvRoundEvent(show, areaLabel, format, roundIdx, totalRounds, weeks
     tagBg: '#378ADD',
     tagColor: '#ffffff',
     title: `${show}: question ${roundIdx} of ${totalRounds}`,
-    body: template.body(areaLabel, show),
+    body: inPower
+      ? template.body(areaLabel, show).replace('your party can actually deliver on', 'this government will deliver on')
+      : template.body(areaLabel, show),
     choices: template.choices.map((c) => ({
       ...c,
+      text: inPower ? IN_OFFICE_LINES[c.text] ?? c.text : c.text,
       outcome: c.effect.polls > 0 || c.effect.trust > 0 ? 'positive' : 'neutral',
       outcomeTxt: c.text,
       isTvRound: true,
@@ -926,6 +935,8 @@ export const useGameStore = create(
         }
 
         set({ G: next })
+        get().runBackground(G)
+        next = get().G
 
         // 4b. Reaction-chain check: materialize any scheduled reactions due this week.
         const dueReactions = (next.scheduledReactions ?? []).filter((r) => r.triggerWeek <= next.weeksElapsed)
@@ -940,6 +951,8 @@ export const useGameStore = create(
           })
           return
         }
+
+        if (get().pendingEvents.length > 0) return
 
         // 5. Conference trigger. Any week in October or November counts, so another event
         // landing in the first week of October cannot cancel the whole conference.
@@ -979,6 +992,16 @@ export const useGameStore = create(
           return
         }
 
+        const inParliament = next.weeksElapsed - next.parliamentFirstSatWeek
+        if (!next.inPower && next.startType !== 'contender' && inParliament > 72 && next.lastBreakthrough !== next.parliamentFirstSatWeek &&
+            next.polls - next.pollBase >= (next.startType === 'insurgent' ? 9 : 8)) {
+          set({
+            G: { ...next, running: false, lastBreakthrough: next.parliamentFirstSatWeek },
+            pendingEvents: [...get().pendingEvents, get().breakthroughCard(next)]
+          })
+          return
+        }
+
         if (next.inPower) {
           get().governmentEvents()
           if (get().pendingEvents.length > 0) return
@@ -995,7 +1018,8 @@ export const useGameStore = create(
         } else {
           next.weeksBelowThreshold = 0
         }
-        if ((next.weeksBelowThreshold ?? 0) >= LEADERSHIP_WEEKS_THRESHOLD) {
+        const immune = next.weeksElapsed - (next.lastChallengeWeek ?? -99) < 48
+        if ((next.weeksBelowThreshold ?? 0) >= LEADERSHIP_WEEKS_THRESHOLD && !immune) {
           set({ G: next })
           get().queueLeadershipChallenge('Weeks of bad headlines and worse morale have taken their toll.')
           return
@@ -1268,13 +1292,64 @@ export const useGameStore = create(
           }
         }
 
-        // 9b. Policy lifecycle advance (section 9). Bills only progress through
-        // Parliament when the player IS the government — opposition policy choices
-        // are manifesto commitments, not legislation, so this whole block (lifecycle
-        // advance, regulator friction, Hansard logging of status moves) is gated on
-        // G.inPower. Government-mode-full-flow is out of scope, so in practice this
-        // currently never fires for the player, but the guard is correctness-critical
-        // regardless of which mode is active.
+        // 9d. By-elections: one or two a year, in your seats or someone else's.
+        if (get().pendingEvents.length === 0 && Math.random() < 1 / 30) {
+          get().queueByElection()
+          if (get().pendingEvents.length > 0) return
+        }
+
+        // F5: Strategic make-way resignation check. A hostile rebel may trigger a
+        // controlled resignation to create a by-election opportunity for a leadership rival.
+        {
+          const cur = get().G
+          if (cur.rebels?.length > 0 && cur.mps.length > 1 && cur.lastMakeWay !== cur.parliamentFirstSatWeek) {
+            const result = resolveStrategicResignation(cur.rebels)
+            if (result.shouldTriggerMakeWay) {
+              const mp = cur.mps[Math.floor(Math.random() * cur.mps.length)]
+              const seatName = CONSTITUENCIES.find((c) => c.id === mp.constituencyId)?.name
+              const choice = (text, outcomeTxt, effect, rebelShift) => ({ text, outcomeTxt, effect, outcome: 'neutral', rebel: { key: result.rivalId, loyalty: rebelShift } })
+              set({
+                pendingEvents: [...get().pendingEvents, {
+                  id: `makeway_${mp.constituencyId}_${cur.weeksElapsed}`,
+                  tag: 'STRATEGIC',
+                  title: `A seat is being cleared for ${result.rivalName}`,
+                  body: `Your MP for ${seatName} is ready to stand aside so that ${result.rivalName} can get back into the spotlight. Your whips smell a leadership bid.`,
+                  choices: [
+                    choice(`Bring ${result.rivalName} inside the tent`, 'You give them a job and a reason to behave.', { partyMorale: 2, trust: -1 }, 30),
+                    choice('Block the deal', 'They are furious, and say so to anyone who will listen.', { partyMorale: -4, party: 2 }, -10),
+                    choice('Let it happen and say nothing', 'The plotting continues in plain sight.', { partyMorale: -1 }, -3)
+                  ]
+                }],
+                G: { ...get().G, running: false, lastMakeWay: cur.parliamentFirstSatWeek }
+              })
+              return
+            }
+          }
+        }
+
+        if (get().pendingEvents.length > 0) return
+      },
+
+      // A new party's moment: once a parliament, if you have been climbing, the chance to break through.
+      breakthroughCard: (G) => {
+        const choice = (text, outcomeTxt, effect, extra = {}) => ({ text, outcomeTxt, effect, outcome: 'positive', ...extra })
+        return {
+          id: `breakthrough_${G.weeksElapsed}`,
+          tag: 'Breakthrough',
+          art: 'GENERAL ELECTION',
+          title: 'The country is looking for someone else',
+          body: `Voters are restless with both big parties, and you are up ${Math.round(G.polls - G.pollBase)} points since the last election. Chances like this do not come twice. What do you do with it?`,
+          choices: [
+            choice('Go big: a national tour and a bold offer', 'Halls fill up. People start to believe you could win.', { polls: 3, vision: 3, funds: -Math.round(G.funds * 0.4) }, { floor: 2 }),
+            choice('Recruit serious people and look ready', 'Quieter, but the support is more likely to stick.', { polls: 1, trust: 6, economics: 3 }, { floor: 3 }),
+            choice('Keep your head down and avoid mistakes', 'The moment passes. So does the risk.', { partyMorale: -5 }, { floor: 0, outcome: 'neutral' })
+          ]
+        }
+      },
+
+      // What happens every week whatever else is going on: bills, rates, the Budget, knock-on effects.
+      runBackground: (G) => {
+        // Bills only move through Parliament when you are the government.
         if (get().G.inPower) {
           const lifecycleDelta = advancePolicyLifecycle(get().G)
           set({ G: { ...get().G, ...lifecycleDelta } })
@@ -1322,59 +1397,6 @@ export const useGameStore = create(
             set({ G: { ...cur, hansard: hansardLog } })
           }
         }
-
-        // 9d. By-elections: one or two a year, in your seats or someone else's.
-        if (get().pendingEvents.length === 0 && Math.random() < 1 / 30) {
-          get().queueByElection()
-          if (get().pendingEvents.length > 0) return
-        }
-
-        // F5: Strategic make-way resignation check. A hostile rebel may trigger a
-        // controlled resignation to create a by-election opportunity for a leadership rival.
-        {
-          const cur = get().G
-          if (cur.rebels && cur.rebels.length > 0) {
-            const result = resolveStrategicResignation(cur.rebels)
-            if (result.shouldTriggerMakeWay) {
-              // Find a safe seat held by the player to vacate
-              const playerSafeSeat = cur.mps.find((mp) => {
-                const constituency = CONSTITUENCIES.find((c) => c.id === mp.constituencyId)
-                return !!constituency
-              })
-              if (playerSafeSeat) {
-                const makeWayEvent = {
-                  id: `makeway_${playerSafeSeat.constituencyId}_${cur.weeksElapsed}`,
-                  tag: 'STRATEGIC',
-                  tagBg: '#5B4B8A',
-                  tagColor: '#ffffff',
-                  title: 'MP steps aside',
-                  body: `${playerSafeSeat.name} has announced they will not contest the seat again, citing a wish to give the party fresh leadership options.`,
-                  choices: [
-                    {
-                      text: 'Acknowledge the move',
-                      effect: {},
-                      outcome: 'neutral',
-                      outcomeTxt: 'A by-election will be called in the constituency.',
-                      isMakeWayElection: true,
-                      makeWayConstituencyId: playerSafeSeat.constituencyId,
-                      makeWayRivalKey: result.rivalId,
-                      makeWayRivalName: result.rivalName
-                    }
-                  ],
-                  isMakeWay: true,
-                  constituencyId: playerSafeSeat.constituencyId
-                }
-                set({
-                  pendingEvents: [...get().pendingEvents, makeWayEvent],
-                  G: { ...get().G, running: false }
-                })
-                return
-              }
-            }
-          }
-        }
-
-        if (get().pendingEvents.length > 0) return
 
         // 9e. Devolved alignment drift (section 8) — drifts slowly toward/away based on
         // ideology distance between G.ideology and each body's dominant party lean.
@@ -1496,10 +1518,7 @@ export const useGameStore = create(
                 pendingEvents: [...get().pendingEvents, budgetResponseEvent],
                 G: { ...updated, running: false }
               })
-              return
-            }
-
-            set({ G: updated })
+            } else set({ G: updated })
           }
         }
 
@@ -1665,7 +1684,7 @@ export const useGameStore = create(
         // same pattern as PMQ's exchange mechanic, rather than one dice roll standing
         // in for the whole appearance.
         if (choice.isTvKickoff) {
-          const roundEvent = buildTvRoundEvent(choice.tvShow, choice.tvAreaLabel, choice.tvFormat, 1, choice.tvTotalRounds, get().G?.weeksElapsed ?? 0)
+          const roundEvent = buildTvRoundEvent(choice.tvShow, choice.tvAreaLabel, choice.tvFormat, 1, choice.tvTotalRounds, get().G?.weeksElapsed ?? 0, get().G?.inPower)
           if (roundEvent) {
             set({ pendingEvents: [...get().pendingEvents, roundEvent] })
           }
@@ -1680,7 +1699,7 @@ export const useGameStore = create(
           if (G) {
             const nextRoundIdx = choice.tvRoundIdx + 1
             if (nextRoundIdx <= choice.tvTotalRounds) {
-              const roundEvent = buildTvRoundEvent(choice.tvShow, choice.tvAreaLabel, choice.tvFormat, nextRoundIdx, choice.tvTotalRounds, G.weeksElapsed)
+              const roundEvent = buildTvRoundEvent(choice.tvShow, choice.tvAreaLabel, choice.tvFormat, nextRoundIdx, choice.tvTotalRounds, G.weeksElapsed, G.inPower)
               if (roundEvent) {
                 set({ pendingEvents: [...get().pendingEvents, roundEvent] })
               }
@@ -1819,54 +1838,14 @@ export const useGameStore = create(
           get().resolveByElection(event, choice)
         }
 
-        // F5: Make-way by-election resolution. A controlled resignation creates a safe
-        // by-election opportunity for a chosen leadership rival. The rival is guaranteed to win
-        // (minimal swing risk), seeded as a strong candidate, and added to G.mps.
-        if (choice.isMakeWayElection) {
-          const G = get().G
-          if (G && choice.makeWayConstituencyId && choice.makeWayRivalKey) {
-            // Generate a strong candidate for the rival
-            const strongRivalCandidate = {
-              constituencyId: choice.makeWayConstituencyId,
-              name: choice.makeWayRivalName || 'New MP',
-              charisma: 70 + Math.floor(Math.random() * 20),
-              localPopularity: 70 + Math.floor(Math.random() * 20),
-              loyalty: 80 + Math.floor(Math.random() * 15),
-              scandalRisk: 3 + Math.floor(Math.random() * 5)
-            }
+        if (choice.floor) {
+          const cur = get().G
+          set({ G: { ...cur, blocBase: Object.fromEntries(Object.entries(cur.blocBase).map(([k, v]) => [k, clamp(v + choice.floor, 3, 55)])) } })
+        }
 
-            // Remove the stepping-aside MP and add the new one
-            const newMps = G.mps.filter((mp) => mp.constituencyId !== choice.makeWayConstituencyId)
-            newMps.push(strongRivalCandidate)
-
-            // Log the result
-            const seat = CONSTITUENCIES.find((s) => s.id === choice.makeWayConstituencyId)
-            const seatName = seat?.name ?? choice.makeWayConstituencyId
-            const resultSummary = `By-election result: ${choice.makeWayRivalName} is elected for your party in ${seatName}, as planned.`
-            const newHansard = pushHansard(G.hansard, {
-              week: G.weeksElapsed,
-              year: G.date.year,
-              chamber: 'commons',
-              type: 'by_election',
-              summary: resultSummary
-            })
-            const newPressLog = logPressStory(G.pressLog, {
-              week: G.weeksElapsed,
-              year: G.date.year,
-              headline: resultSummary,
-              favoursPlayer: true
-            })
-
-            set({
-              G: {
-                ...get().G,
-                mps: newMps,
-                hansard: newHansard,
-                pressLog: newPressLog
-              },
-              outcomeLog: [...get().outcomeLog, { id: eventId + '_result', text: resultSummary, type: 'positive' }]
-            })
-          }
+        if (choice.rebel) {
+          const cur = get().G
+          set({ G: { ...cur, rebels: cur.rebels.map((r) => (r.key === choice.rebel.key ? { ...r, loyalty: clamp(r.loyalty + choice.rebel.loyalty, 5, 95) } : r)) } })
         }
 
         if (choice.sack) {
@@ -1908,7 +1887,8 @@ export const useGameStore = create(
         const G = get().G
         if (!G) return
         if (G.inPower) {
-          if (G.policies[areaId] === stanceId) return
+          const status = G.policyLifecycle?.[areaId]?.status
+          if (G.policies[areaId] === stanceId && status !== 'stalled' && status !== 'withdrawn') return
           const lifecycle = { ...G.policyLifecycle }
           delete lifecycle[areaId]
           set({ G: { ...G, policies: { ...G.policies, [areaId]: stanceId }, policyLifecycle: lifecycle, costed: (G.costed ?? []).filter((id) => id !== areaId), govPerformance: { ...G.govPerformance, [areaId]: G.govPerformance[areaId] ?? 50 } } })
@@ -1989,7 +1969,6 @@ export const useGameStore = create(
         const penalty = template.abandonPenalty ?? {}
         if (typeof penalty.polls === 'number') merged.polls = clampPct(merged.polls + penalty.polls)
         if (typeof penalty.trust === 'number') merged.trust = clampPct(merged.trust + penalty.trust)
-        if (typeof penalty.funds === 'number') merged.funds = Math.max(0, merged.funds + penalty.funds)
         if (typeof penalty.techSovereignty === 'number') {
           merged.techSovereignty = clampPct(merged.techSovereignty + penalty.techSovereignty)
         }
@@ -2093,7 +2072,9 @@ export const useGameStore = create(
         }
         next.oppositionStanding = deriveOppositionStanding(seats, next.governmentPartyId)
         const largest = Object.entries(seats).sort((a, b) => b[1] - a[1])[0]
-        const headline = `General election: ${partyName(largest[0], G)} is the largest party with ${largest[1]} seats. ${G.party} wins ${mine}.`
+        const headline = largest[0] === PLAYER_PARTY_ID
+          ? `General election: ${G.party} is the largest party with ${mine} seats.`
+          : `General election: ${partyName(largest[0], G)} is the largest party with ${largest[1]} seats. ${G.party} wins ${mine}.`
         next.lastElection = {
           year: G.date.year,
           seats,
@@ -2161,9 +2142,13 @@ export const useGameStore = create(
         const G = get().G
         if (!G) return
         const security = computeLeadershipSecurity(G)
-        const vote = (text, outcomeTxt, effect, base) => ({ text, outcomeTxt, effect, outcome: 'neutral', isLeadershipVote: true, surviveChance: clamp(base + (security - 50) / 100, 0.15, 0.92) })
+        const vote = (text, outcomeTxt, effect, base) => {
+          const surviveChance = clamp(base + (security - 50) / 100, 0.15, 0.92)
+          const odds = surviveChance >= 0.7 ? 'you should win' : surviveChance >= 0.5 ? 'it will be close' : 'you will probably lose'
+          return { text: `${text} (whips say ${odds})`, outcomeTxt, effect, outcome: 'neutral', isLeadershipVote: true, surviveChance }
+        }
         set({
-          G: { ...G, running: false, weeksBelowThreshold: 0 },
+          G: { ...G, running: false, weeksBelowThreshold: 0, lastChallengeWeek: G.weeksElapsed },
           pendingEvents: [...get().pendingEvents, {
             id: 'leadership_challenge_' + G.weeksElapsed,
             tag: 'LEADERSHIP CHALLENGE',
@@ -2197,11 +2182,11 @@ export const useGameStore = create(
           }
           set({ G: { ...G, coalition: { ...G.coalition, patience } } })
           if (patience < 45 && weeks % 12 === 6) return push(PARTNER_CARDS[0])
-        } else if (G.seatsActual.player < majorityOf(G.seatsActual) && weeks > 0 && weeks % 36 === 0 && G.govPolls > G.polls - 3) {
-          return push(confidenceCard(G, 'The opposition has tabled a motion of no confidence.'))
+        } else if (G.seatsActual.player < majorityOf(G.seatsActual) && G.weeksElapsed - (G.lastConfidence ?? G.officeWeek) >= 36 && G.govPolls > G.polls - 3) {
+          return push(confidenceCard(G, 'The opposition has tabled a motion of no confidence.'), { lastConfidence: G.weeksElapsed })
         }
 
-        if (weeks % 48 === 20) return push(budgetCard(get().G))
+        if (G.weeksElapsed - (G.lastPmBudget ?? G.officeWeek - 28) >= 48) return push(budgetCard(get().G), { lastPmBudget: G.weeksElapsed })
 
         const troubled = G.shadowCabinet.find((m) => m.approval < 22)
         if (troubled && weeks % 10 === 3) return push(resignationCard(get().G, troubled))
@@ -2228,6 +2213,7 @@ export const useGameStore = create(
         const { seat, holder } = pool[Math.floor(Math.random() * pool.length)]
         const holding = holder === PLAYER_PARTY_ID
         const cost = Math.round(Math.max(20000, Math.min(400000, G.funds * 0.15)) / 1000) * 1000
+        const afford = (price) => Math.min(1, G.funds / price)
         const choice = (text, outcomeTxt, plan) => ({ text, outcomeTxt, outcome: 'neutral', effect: {}, byElection: plan })
         set({
           G: { ...G, running: false },
@@ -2241,8 +2227,8 @@ export const useGameStore = create(
             isByElection: true,
             constituencyId: seat.id,
             choices: [
-              choice(`Throw everything at it (£${(cost / 1000).toFixed(0)}k)`, 'Every activist you have is on the train.', { boost: 1.25, cost, profile: 1 }),
-              choice(`Run a well-known local candidate (£${(cost / 4000).toFixed(0)}k)`, 'A solid campaign with a familiar face.', { boost: 1.12, cost: cost / 4, profile: 0.6 }),
+              choice(`Throw everything at it (£${(cost / 1000).toFixed(0)}k)`, 'Every activist you have is on the train.', { boost: 1 + 0.25 * afford(cost), cost, profile: 1 }),
+              choice(`Run a well-known local candidate (£${(cost / 4000).toFixed(0)}k)`, 'A solid campaign with a familiar face.', { boost: 1 + 0.12 * afford(cost / 4), cost: cost / 4, profile: 0.6 }),
               choice(holding ? 'Parachute in a loyalist and save the money' : 'Field a paper candidate', 'You keep your powder dry.', { boost: holding ? 0.92 : 0.6, cost: 0, profile: holding ? 1 : 0.2 })
             ]
           }]
@@ -2358,6 +2344,7 @@ export const useGameStore = create(
         if (!choice) return
 
         get().applyEff(choice.effect)
+        set({ G: { ...get().G, relations: reactions(get().G, choice.effect) } })
 
         if (Array.isArray(choice.schedules)) {
           for (const s of choice.schedules) {
