@@ -19,6 +19,7 @@ import { applyTransmission } from '../engine/transmission'
 import { isSittingWeek, isMpcWeek, isBudgetWeek } from '../engine/calendar'
 import { decideRateMove } from '../engine/economy'
 import { decideElectionCall } from '../engine/electionTiming'
+import { storyWeek, storyCard, resolveStory } from '../engine/stories'
 import { REBELS } from '../data/rebels'
 import { STARTS } from '../data/starts'
 import { EVENTS, PMQ_SESSIONS } from '../data/events'
@@ -992,6 +993,15 @@ export const useGameStore = create(
           return
         }
 
+        // Running stories take their next step before anything random happens.
+        const story = storyWeek(next)
+        next = { ...next, stories: story.stories }
+        if (story.due) {
+          set({ G: { ...next, running: false }, pendingEvents: [...get().pendingEvents, storyCard(next, story.due)] })
+          return
+        }
+        set({ G: next })
+
         const inParliament = next.weeksElapsed - next.parliamentFirstSatWeek
         if (!next.inPower && next.startType !== 'contender' && inParliament > 72 && next.lastBreakthrough !== next.parliamentFirstSatWeek &&
             next.polls - next.pollBase >= (next.startType === 'insurgent' ? 9 : 8)) {
@@ -1640,7 +1650,7 @@ export const useGameStore = create(
         const event = get().pendingEvents.find((e) => e.id === eventId)
         if (!event) return
         const choice = event.choices[choiceIdx]
-        if (!choice) return
+        if (!choice || choice.locked) return
         const before = get().G
         const logStart = get().outcomeLog.length
 
@@ -1851,6 +1861,16 @@ export const useGameStore = create(
         if (choice.sack) {
           get().replaceMinister(choice.sack)
         }
+        if (choice.story) {
+          const { sackedId, ...changes } = resolveStory(get().G, event, choice)
+          set({ G: { ...get().G, ...changes } })
+          if (sackedId) {
+            const gone = get().G.shadowCabinet.find((m) => m.id === sackedId)
+            set({ G: { ...get().G, lastReshuffleWeek: undefined } })
+            get().replaceMinister(sackedId)
+            if (gone) set({ G: { ...get().G, flags: { ...get().G.flags, sacked: { name: gone.name, week: get().G.weeksElapsed } } } })
+          }
+        }
         if (choice.isCampaign) {
           get().resolveCampaignChoice(choice)
         }
@@ -1903,7 +1923,10 @@ export const useGameStore = create(
         const oppStances = POLICY_AREAS.find((p) => p.id === areaId)?.oppStances ?? []
         const shiftOf = (id) => oppStances.find((x) => x.id === id)?.ideologyShift ?? 0
         const ideology = clamp((G.ideology ?? 50) + (shiftOf(stanceId) - shiftOf(G.policies[areaId])) * 0.5, 5, 95)
-        const merged = { ...G, ideology, policies: newPolicies, govPerformance: newGovPerformance }
+        // Changing a pledge people have already heard can come back to haunt you.
+        const flipped = G.policies[areaId] && G.policies[areaId] !== stanceId && G.weeksElapsed > 12
+        const flags = flipped ? { ...G.flags, uturn: areaId } : G.flags
+        const merged = { ...G, flags, ideology, policies: newPolicies, govPerformance: newGovPerformance }
         const pollDelta = recalcPolls(merged)
         set({ G: { ...merged, ...pollDelta } })
 

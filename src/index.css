@@ -288,3 +288,11 @@ button:disabled { cursor: default; }
   .conference-inner { max-width: 620px; padding-top: 40px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Stories */
+.recap { font-size: 14px; color: var(--muted); border-left: 3px solid var(--line); padding-left: 10px; }
+.choices button small { display: block; font-size: 13px; color: var(--muted); margin-top: 3px; }
+.choices button:disabled { opacity: .6; cursor: not-allowed; }
+.stories li { display: grid; gap: 2px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.stories span { font-size: 14px; color: var(--muted); }
+.stories .closed b { font-weight: 500; }

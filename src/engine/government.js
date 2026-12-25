@@ -158,7 +158,8 @@ export function pmqSession(G, rng = Math.random) {
   const leader = G.govCast?.find((m) => m.id === 'pm')?.name ?? 'The Leader of the Opposition'
 
   const exchanges = areas.map((id) => {
-    const [question, subject] = PM_QUESTIONS[id]
+    const options = PM_QUESTIONS[id]
+    const [question, subject] = options[Math.floor(rng() * options.length)]
     const good = (G.govPerformance[id] ?? 40) >= 52
     return {
       question,
