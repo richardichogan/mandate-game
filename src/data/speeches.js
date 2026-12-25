@@ -1,0 +1,107 @@
+// Speech signal definitions for conference SpeechBuilder
+export const SPEECH_SIGNALS = [
+  {
+    id: 'sig_tax_fairness',
+    label: 'Tax fairness for working people',
+    desc: 'A pledge to shift the tax burden away from wages and toward wealth.',
+    pleases: ['renters', 'public_sector', 'under30'],
+    alienates: ['business'],
+    polls: 1.5,
+    party: 2,
+    trust: 1,
+    economics: -1,
+    pressVerdict: 'combative',
+    ideologyShift: -6
+  },
+  {
+    id: 'sig_economic_credibility',
+    label: 'Sound money, fiscal discipline',
+    desc: 'A reassurance to markets and swing voters that the sums add up.',
+    pleases: ['business', 'homeowners'],
+    alienates: ['public_sector'],
+    polls: 1.0,
+    party: 1,
+    trust: 2,
+    economics: 3,
+    pressVerdict: 'serious',
+    ideologyShift: 5
+  },
+  {
+    id: 'sig_housing_crisis',
+    label: 'Confronting the housing crisis',
+    desc: 'A bold pledge to build more homes and unblock the planning system.',
+    pleases: ['renters', 'under30'],
+    alienates: ['rural'],
+    polls: 1.8,
+    party: 0,
+    trust: 1,
+    economics: 0,
+    pressVerdict: 'brave',
+    ideologyShift: -2
+  },
+  {
+    id: 'sig_climate_urgency',
+    label: 'Climate as the defining mission',
+    desc: 'Framing climate action as the central economic opportunity of the era.',
+    pleases: ['under30'],
+    alienates: ['rural', 'business'],
+    polls: 0.8,
+    party: -1,
+    trust: 0,
+    economics: -1,
+    pressVerdict: 'idealistic',
+    ideologyShift: -5
+  },
+  {
+    id: 'sig_law_and_order',
+    label: 'Tough on crime and disorder',
+    desc: 'A hard-edged pledge on policing, sentencing and community safety.',
+    pleases: ['homeowners', 'rural'],
+    alienates: ['under30'],
+    polls: 1.3,
+    party: 1,
+    trust: 1,
+    economics: 0,
+    pressVerdict: 'tough',
+    ideologyShift: 6
+  },
+  {
+    id: 'sig_national_unity',
+    label: 'One nation, healing divides',
+    desc: 'A unifying, centrist tone aimed at reassuring undecided voters.',
+    pleases: ['homeowners', 'business', 'rural'],
+    alienates: [],
+    polls: 1.2,
+    party: 2,
+    trust: 2,
+    economics: 1,
+    pressVerdict: 'centrist',
+    ideologyShift: 1
+  },
+  {
+    id: 'sig_public_services',
+    label: 'Rebuilding public services',
+    desc: 'A direct appeal on the state of the NHS, schools and local services.',
+    pleases: ['public_sector', 'renters'],
+    alienates: ['business'],
+    polls: 1.6,
+    party: 1,
+    trust: 1,
+    economics: -2,
+    pressVerdict: 'passionate',
+    ideologyShift: -4
+  },
+  {
+    id: 'sig_radical_change',
+    label: 'A radical break with the past',
+    desc: 'A high-risk, high-reward call for sweeping structural change.',
+    pleases: ['under30', 'public_sector'],
+    alienates: ['business', 'homeowners'],
+    polls: 2.2,
+    party: -2,
+    trust: -1,
+    economics: -1,
+    pressVerdict: 'risky',
+    ideologyShift: -8
+  }
+]
