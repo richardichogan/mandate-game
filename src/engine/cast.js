@@ -1,6 +1,4 @@
 // Pure engine for government cast dynamics
-import { SUCCESSOR_NAMES } from '../data/cast'
-import { selectCandidate } from './candidates'
 
 // Resolve a scandal-kind gov event: modify a random minister's approval/scandalRisk
 // Returns { ministerId, approvalDrop, scandalRiskRise, resign, leadershipChallenge }

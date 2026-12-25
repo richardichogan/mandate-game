@@ -1,7 +1,7 @@
 import { useGameStore } from '../../store/gameStore'
 import Figure from '../common/Figure'
 
-function Indicator({ label, value, unit, color = 'bg-brand' }) {
+function Indicator({ label, value, unit }) {
   return (
     <div className="bg-white rounded p-3 border border-surface-secondary">
       <p className="text-xs text-gray-500">{label}</p>

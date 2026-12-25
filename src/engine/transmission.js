@@ -9,7 +9,6 @@ import { BOUNDS } from './economy.js'
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
 
 export function applyTransmission(economy, prevEconomy, opts = {}) {
-  const prevEcon = prevEconomy ?? {}
   const applyHeadroomDrain = opts.applyHeadroomDrain !== false
   let e = { ...economy }
 

@@ -45,18 +45,23 @@ export function recalcPolls(G) {
   )
 
   // 3. Bloc movement toward committed policy targets.
+  // Each bloc drifts toward its own starting level (blocBase) plus a bounded lift from the
+  // policy areas the player has committed to. The old model targeted "current headline poll
+  // plus a large offset", which fed back into itself and ratcheted every start to the 55 cap.
   const scaleFactor = inPower ? 0.8 : 0.6
+  const MAX_POLICY_LIFT = 12
+  const blocBase = G.blocBase ?? null
   const newBlocs = { ...blocs }
 
-  for (const area of POLICY_AREAS) {
-    const chosenStanceId = policies[area.id]
-    if (!chosenStanceId) continue
-
+  if (blocBase) {
     for (const blocKey of BLOC_KEYS) {
-      if (!(blocKey in area.blocs)) continue
-      const blocWeight = area.blocs[blocKey]
+      let lift = 0
+      for (const area of POLICY_AREAS) {
+        if (!policies[area.id]) continue
+        lift += (area.blocs[blocKey] ?? 0) * scaleFactor * 1.5
+      }
+      const target = (blocBase[blocKey] ?? 0) + Math.min(MAX_POLICY_LIFT, lift)
       const current = newBlocs[blocKey] ?? 0
-      const target = polls + blocWeight * scaleFactor * 10
       newBlocs[blocKey] = clamp(current + (target - current) * 0.05, 0, 100)
     }
   }
@@ -83,18 +88,35 @@ export function recalcPolls(G) {
     }
   }
 
-  // 5. Headline poll as weighted average of bloc scores, blended with current poll.
+  // 5. Headline poll moves by the change in the weighted bloc average since the last
+  // recalculation, so direct poll effects (events, PMQs) stick instead of being overwritten.
   let blocAverage = 0
   for (const blocKey of BLOC_KEYS) {
     blocAverage += (newBlocs[blocKey] ?? 0) * BLOC_WEIGHTS[blocKey]
   }
-
-  const blendedPoll = blocAverage * 0.7 + polls * 0.3
-  const newPolls = clamp(blendedPoll - deliveryDrag, 3, 55)
+  const prevAverage = G.lastBlocAvg ?? blocAverage
+  const newPolls = clamp(polls + (blocAverage - prevAverage) - deliveryDrag, 3, 55)
 
   return {
     polls: newPolls,
     govPolls: newGovPolls,
-    blocs: newBlocs
+    blocs: newBlocs,
+    lastBlocAvg: blocAverage
   }
+}
+
+// Weekly "news cycle" gravity. Event and PMQs effects move the headline poll directly; without
+// a pull-back every start ratchets to the cap. Called once per week (not on every effect), it
+// drags the poll 3% of the way back toward its fundamentals: the starting poll plus whatever
+// the committed policies have lifted the blocs by.
+export function driftPolls(G) {
+  if (typeof G.pollBase !== 'number' || !G.blocBase) return G.polls
+  let base = 0
+  let now = 0
+  for (const k of BLOC_KEYS) {
+    base += (G.blocBase[k] ?? 0) * BLOC_WEIGHTS[k]
+    now += (G.blocs[k] ?? 0) * BLOC_WEIGHTS[k]
+  }
+  const anchor = G.pollBase + (now - base)
+  return clamp(G.polls + (anchor - G.polls) * 0.03, 3, 55)
 }

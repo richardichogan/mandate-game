@@ -180,7 +180,6 @@ export const STARTS = {
     policies: {},
     govPerformance: {},
     rebels: [],
-    weeksBelowThreshold: 0,
     gameOver: false,
     gameOverReason: null,
     running: false
@@ -273,7 +272,6 @@ export const STARTS = {
     policies: {},
     govPerformance: {},
     rebels: [],
-    weeksBelowThreshold: 0,
     gameOver: false,
     gameOverReason: null,
     running: false

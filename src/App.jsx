@@ -24,7 +24,6 @@ const TAB_COMPONENTS = {
 
 function GameOverScreen() {
   const G = useGameStore((s) => s.G)
-  const initGame = useGameStore((s) => s.initGame)
 
   if (!G || !G.gameOver) return null
 

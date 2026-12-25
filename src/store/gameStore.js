@@ -2,10 +2,9 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { applyEffect } from '../engine/effects'
 import { advanceEconomy, BOUNDS } from '../engine/economy'
-import { recalcPolls } from '../engine/polling'
+import { recalcPolls, driftPolls } from '../engine/polling'
 import { applyWeeklyPlan } from '../engine/marketingPlan'
 import { projectSeats, PLAYER_PARTY_ID, deriveOppositionStanding } from '../engine/seats'
-import { selectCandidate } from '../engine/candidates'
 import { advancePolicyLifecycle } from '../engine/policyLifecycle'
 import { pushHansard } from '../engine/hansard'
 import { pushSnapshot, getDelta } from '../engine/history'
@@ -21,7 +20,6 @@ import { PARTIES } from '../data/parties'
 import { DEVOLVED_BODIES } from '../data/devolved'
 import { GOV_EVENTS } from '../data/govEvents'
 import { PRESS_OUTLETS } from '../data/press'
-import { computePressCoverage } from '../engine/press'
 import { TREND_MILESTONES } from '../data/trends'
 import { advanceTrends } from '../engine/trends'
 import { PROJECT_TEMPLATES } from '../data/projects'
@@ -49,7 +47,7 @@ function pickPreferringUnused(pool, usedIds) {
 
 // Logs a press story for a gov event / event outcome to G.pressLog, picking a
 // random outlet to "run" the headline, weighted loosely by audienceShare.
-function logPressStory(pressLog, { week, year, headline, favoursPlayer }) {
+function logPressStory(pressLog, { week, year, headline }) {
   const totalShare = PRESS_OUTLETS.reduce((sum, o) => sum + (o.audienceShare ?? 0), 0)
   let r = Math.random() * totalShare
   let outlet = PRESS_OUTLETS[0]
@@ -141,7 +139,7 @@ const TV_ROUND_TEMPLATES = {
       ]
     },
     {
-      body: (area) => 'A second audience member presses: "But how would you actually pay for it?"',
+      body: () => 'A second audience member presses: "But how would you actually pay for it?"',
       choices: [
         { text: 'Set out the funding plan in detail', effect: { trust: 1, economics: 1 } },
         { text: 'Argue it pays for itself through growth', effect: { polls: 0.3, economics: -0.5 } },
@@ -149,7 +147,7 @@ const TV_ROUND_TEMPLATES = {
       ]
     },
     {
-      body: (area) => 'A third audience member, visibly frustrated, asks: "When will ordinary people actually feel the difference?"',
+      body: () => 'A third audience member, visibly frustrated, asks: "When will ordinary people actually feel the difference?"',
       choices: [
         { text: 'Give a clear, specific timeline', effect: { trust: 1.2, polls: 0.3 } },
         { text: 'Speak passionately about the bigger picture', effect: { polls: 0.4, charisma: 1 } },
@@ -550,6 +548,8 @@ export const useGameStore = create(
         base.leaderInitials = options.leaderInitials || deriveInitials(base.leaderName)
 
         // Section 7: seats model — seeded once, only perturbed by by-elections thereafter.
+        base.blocBase = { ...base.blocs }
+        base.pollBase = base.polls
         base.seatsActual = seedSeatsActual(base.polls)
         base.seatsProjected = { ...base.seatsActual }
         base.commonsEffectiveSize = computeCommonsEffectiveSize(base.seatsActual)
@@ -1034,7 +1034,6 @@ export const useGameStore = create(
 
             // E3: Interpolate cast names into the headline
             const interpolatedHeadline = interpolateCast(pick.headline, cur.govCast ?? [])
-            const interpolatedBody = interpolateCast(pick.body, cur.govCast ?? [])
 
             // E3: Handle scandal-kind events with cast resolution
             let updatedGovCast = cur.govCast ?? []
@@ -1536,8 +1535,9 @@ export const useGameStore = create(
         }
 
         // 10. recalcPolls (after transmission + pending effects so polls reflect bloc/economy changes).
-        const pollDelta = recalcPolls(get().G)
-        set({ G: { ...get().G, ...pollDelta } })
+        const driftedG = { ...get().G, polls: driftPolls(get().G) }
+        const pollDelta = recalcPolls(driftedG)
+        set({ G: { ...driftedG, ...pollDelta } })
       },
 
       togglePlay: () => {
@@ -1834,7 +1834,6 @@ export const useGameStore = create(
           const G = get().G
           if (G && choice.makeWayConstituencyId && choice.makeWayRivalKey) {
             // Generate a strong candidate for the rival
-            const rivalCandidate = selectCandidate()
             const strongRivalCandidate = {
               constituencyId: choice.makeWayConstituencyId,
               name: choice.makeWayRivalName || 'New MP',
@@ -2255,7 +2254,7 @@ export const useGameStore = create(
       merge: (persistedState, currentState) => {
         const merged = { ...currentState, ...persistedState }
         if (merged.G) {
-          merged.G = { ...merged.G, running: false }
+          merged.G = { ...merged.G, running: false, blocBase: merged.G.blocBase ?? { ...merged.G.blocs }, pollBase: merged.G.pollBase ?? merged.G.polls }
         }
         return merged
       }

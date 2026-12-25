@@ -129,9 +129,6 @@ export function projectSeats(constituencies, partyPollShares, startType, candida
       const labShare = partyPollShares.labour ?? 0
       const conShare = partyPollShares.conservative ?? 0
       const playerShare = partyPollShares[PLAYER_PARTY_ID] ?? 0
-      const total = labShare + conShare + playerShare
-      const labProb = total > 0 ? labShare / total : 0.45
-      const conProb = total > 0 ? conShare / total : 0.45
 
       // Personal-vote modifier for the player's candidate in this seat
       let playerModifier = 1.0
