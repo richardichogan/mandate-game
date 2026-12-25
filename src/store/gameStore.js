@@ -583,7 +583,7 @@ export const useGameStore = create(
           pmqState: null,
           weeklyPlan: { ...DEFAULT_PLAN },
           mediaChannelMix: { social: 34, print: 33, broadcast: 33 },
-          weeklyBudget: Math.round((base.funds ?? 0) * 0.1)
+          weeklyBudget: Math.min(25000, Math.round((base.funds ?? 0) * 0.02))
         })
       },
 
@@ -2219,7 +2219,7 @@ export const useGameStore = create(
             activeTab: 'briefing',
             pmqState: null,
             weeklyPlan: { ...DEFAULT_PLAN },
-            weeklyBudget: Math.round((G?.funds ?? 0) * 0.1)
+            weeklyBudget: Math.min(25000, Math.round((G?.funds ?? 0) * 0.02))
           })
         } catch {
           // Corrupt slot data — ignore.
