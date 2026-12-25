@@ -1072,7 +1072,7 @@ export const useGameStore = create(
         } else if (govAction === 'reshuffle') {
           const cur = next
           const govCast = cur.govCast ?? []
-          const weakest = [...govCast].sort((a, b) => a.approval - b.approval)[0]
+          const weakest = govCast.filter((m) => m.id !== 'pm').sort((a, b) => a.approval - b.approval)[0]
           if (weakest) {
             const updatedGovCast = reshuffle(govCast, weakest.id, SUCCESSOR_NAMES, Math.random)
             const successor = updatedGovCast.find((m) => m.id === weakest.id)
