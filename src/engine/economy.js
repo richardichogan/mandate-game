@@ -9,6 +9,9 @@
 // welfareBill (£bn/yr), which drift based on economic fundamentals.
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
+// Weekly pull back towards a long-run level. Without it sterling, inflation and spending all
+// ran to their limits within about four years and stayed there.
+const revert = (value, level, rate) => (level - value) * rate
 const drift = (range) => (Math.random() * 2 - 1) * range
 
 export const BOUNDS = {
@@ -59,9 +62,9 @@ export function decideRateMove(economy, outlookTrend = 0) {
 }
 
 export function advanceEconomy(economy) {
-  const growth = clamp(economy.growth + drift(0.15), -2, 4)
+  const growth = clamp(economy.growth + drift(0.15) + revert(economy.growth, 1.2, 0.02), -2, 4)
   const oldUnemployment = economy.unemployment
-  const unemployment = clamp(economy.unemployment + drift(0.10), 2, 10)
+  const unemployment = clamp(economy.unemployment + drift(0.10) + revert(economy.unemployment, 4.5, 0.01), 2, 10)
   // Inflationary pressures, tracked explicitly rather than folded into one opaque
   // drift number — each term is a named, real driver, summed to produce the headline
   // CPI figure. Exposed in the return value (inflationPressures) so the UI can show
@@ -76,13 +79,13 @@ export function advanceEconomy(economy) {
   // 2. Energy: Brent crude ($/barrel) — genuinely volatile (OPEC decisions, Middle
   // East/Russia geopolitics, demand shocks), higher weekly noise reflects that.
   // Elevated oil prices pass through to CPI with a short lag.
-  const brentCrude = clamp((economy.brentCrude ?? 78) + drift(2.2), 30, 150)
+  const brentCrude = clamp((economy.brentCrude ?? 78) + drift(2.2) + revert(economy.brentCrude ?? 78, 78, 0.02), 30, 150)
   const energyPressure = Math.max(0, brentCrude - 85) * 0.0025
 
   // 3. Wages: a tight labour market (low unemployment) pushes wage growth up; wage
   // growth above ~3%/yr (above trend productivity growth) feeds a wage-price spiral.
   const wageGrowth = clamp(
-    (economy.wageGrowth ?? 4.0) - (unemployment - oldUnemployment) * 1.2 + drift(0.08),
+    (economy.wageGrowth ?? 4.0) - (unemployment - oldUnemployment) * 1.2 + drift(0.08) + revert(economy.wageGrowth ?? 4, 3.5, 0.02),
     0,
     12
   )
@@ -93,7 +96,7 @@ export function advanceEconomy(economy) {
   // A weaker pound raises import costs, which passes through to inflation.
   const yieldGap = (economy.bondYield ?? 4.0) - (economy.interestRate ?? 4.5)
   const gbpIndex = clamp(
-    (economy.gbpIndex ?? 100) - Math.max(0, (economy.debt ?? 95) - 100) * 0.015 - Math.max(0, yieldGap) * 0.4 + drift(0.45),
+    (economy.gbpIndex ?? 100) - Math.max(0, (economy.debt ?? 95) - 100) * 0.015 - Math.max(0, yieldGap) * 0.4 + drift(0.45) + revert(economy.gbpIndex ?? 100, 100, 0.05),
     70,
     130
   )
@@ -101,7 +104,7 @@ export function advanceEconomy(economy) {
 
   const inflationPressures = { policy: policyPressure, energy: energyPressure, wages: wagePressure, currency: currencyPressure }
   const inflation = clamp(
-    economy.inflation + drift(0.08) + policyPressure + energyPressure + wagePressure + currencyPressure,
+    economy.inflation + drift(0.08) + policyPressure + energyPressure + wagePressure + currencyPressure + revert(economy.inflation, 2.2, 0.02),
     0.5,
     8
   )
@@ -134,7 +137,7 @@ export function advanceEconomy(economy) {
   // at a toy 100-point baseline but is meaningless noise at 8000+.
   const growthSentiment = (growth - 1) * 0.002
   const stockMarketIndex = clamp(
-    (economy.stockMarketIndex ?? 8200) * (1 + drift(0.006) + growthSentiment),
+    (economy.stockMarketIndex ?? 8200) * (1 + drift(0.006) + growthSentiment * 0.4),
     4000,
     15000
   )
@@ -154,7 +157,7 @@ export function advanceEconomy(economy) {
   )
 
   // GDP (£tn): grows weekly by annualised growth spread over 52 weeks.
-  const gdp = clamp((economy.gdp ?? 2.3) * (1 + (growth / 100) / 52), 1.5, 4.0)
+  const gdp = clamp((economy.gdp ?? 2.3) * (1 + (growth / 100) / 48), 1.5, 4.0)
 
   // Employment rate (%): moves inversely to the unemployment change this tick.
   const employmentRate = clamp(
@@ -166,7 +169,7 @@ export function advanceEconomy(economy) {
   // Welfare bill (£bn/yr): rises with unemployment, inflation-driven uprating
   // (state pension/benefits triple-lock-style annual uprating tracks inflation).
   const welfareBill = clamp(
-    (economy.welfareBill ?? 250) + (unemployment - oldUnemployment) * 8 + Math.max(0, inflation - 2) * 1.5,
+    (economy.welfareBill ?? 250) + (unemployment - oldUnemployment) * 8 + Math.max(0, inflation - 2) * 0.05,
     180,
     400
   )
@@ -175,7 +178,7 @@ export function advanceEconomy(economy) {
   // upward-only — ageing population + inflation-linked staff/drug costs mean it
   // almost never falls in cash terms, only the rate of real-terms growth varies.
   const healthBudget = clamp(
-    (economy.healthBudget ?? 190) + Math.max(0, inflation - 2) * 0.8 + drift(0.4) + 0.15,
+    (economy.healthBudget ?? 190) + Math.max(0, inflation - 2) * 0.04 + drift(0.4) + 0.15,
     140,
     280
   )

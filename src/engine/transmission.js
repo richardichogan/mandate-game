@@ -39,7 +39,7 @@ export function applyTransmission(economy, prevEconomy, opts = {}) {
 
   // Welfare bill: rises with inflation, falls with growth.
   e.welfareBill = clamp(
-    (e.welfareBill ?? 250) + Math.max(0, e.inflation - 2) * 0.8 - Math.max(0, e.growth - 1) * 0.5,
+    (e.welfareBill ?? 250) + Math.max(0, e.inflation - 2) * 0.03 - Math.max(0, e.growth - 1) * 0.03,
     ...BOUNDS.welfareBill
   )
 

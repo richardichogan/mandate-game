@@ -1,5 +1,4 @@
-// recalcPolls(G) -> { polls, govPolls, blocs }
-// Pure function. Recomputes headline poll and bloc-level polling.
+// Two pure functions. recalcPolls runs after every decision; driftPolls runs once a week.
 import { POLICY_AREAS } from '../data/policies'
 import { PRESS_OUTLETS } from '../data/press'
 import { computePressCoverage } from './press'
@@ -18,105 +17,71 @@ const BLOC_WEIGHTS = {
   pensioners: 0.04
 }
 
+const weightedAverage = (blocs) => BLOC_KEYS.reduce((sum, k) => sum + (blocs?.[k] ?? 0) * BLOC_WEIGHTS[k], 0)
+const pull = (value, anchor, rate) => value + (anchor - value) * rate
+
+// Carries any movement in the voter groups through to the headline poll. It adds nothing of
+// its own, so tapping the same button twice cannot farm support.
 export function recalcPolls(G) {
-  const { economy, polls, govPolls, blocs, policies, govPerformance, inPower, mediaHistory, lastMediaShare } = G
-
-  // 1. Economy mood factor.
-  const moodFactor = (economy.growth > 1.5 ? -0.5 : 0.3) + (economy.inflation > 5 ? 0.5 : 0)
-
-  // 2. Government poll drift, consolidated here (single source of truth).
-  // "Equal airtime" counter-boost: a rising player media share nudges govPolls up slightly,
-  // modeling broadcasters balancing coverage.
-  const recent = mediaHistory?.recent ?? []
-  const recentAvgMediaShare = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : 0
-  const mediaRiseBoost = Math.max(0, (lastMediaShare ?? 0) - recentAvgMediaShare) * 0.05
-
-  // 2b. Partisan press structurally skews how "balanced" the equal-airtime media
-  // boost actually lands — a rising player media share is itself a "story" that the
-  // partisan press distribution amplifies or dampens depending on outlet lean mix.
-  const pressSkew = mediaRiseBoost > 0
-    ? computePressCoverage({ favoursPlayer: true, magnitude: mediaRiseBoost }, PRESS_OUTLETS)
-    : 0
-
-  const newGovPolls = clamp(
-    govPolls + (Math.random() - 0.5 - moodFactor) * 0.6 + mediaRiseBoost - pressSkew,
-    25,
-    55
-  )
-
-  // 3. Bloc movement toward committed policy targets.
-  // Each bloc drifts toward its own starting level (blocBase) plus a bounded lift from the
-  // policy areas the player has committed to. The old model targeted "current headline poll
-  // plus a large offset", which fed back into itself and ratcheted every start to the 55 cap.
-  const scaleFactor = inPower ? 0.8 : 0.6
-  const MAX_POLICY_LIFT = 12
-  const blocBase = G.blocBase ?? null
-  const newBlocs = { ...blocs }
-
-  if (blocBase) {
-    for (const blocKey of BLOC_KEYS) {
-      let lift = 0
-      for (const area of POLICY_AREAS) {
-        if (!policies[area.id]) continue
-        lift += (area.blocs[blocKey] ?? 0) * scaleFactor * 1.5
-      }
-      const target = (blocBase[blocKey] ?? 0) + Math.min(MAX_POLICY_LIFT, lift)
-      const current = newBlocs[blocKey] ?? 0
-      newBlocs[blocKey] = clamp(current + (target - current) * 0.05, 0, 100)
-    }
-  }
-
-  // 4. Government delivery drag.
-  let deliveryDrag = 0
-  if (inPower) {
-    for (const area of POLICY_AREAS) {
-      const chosenStanceId = policies[area.id]
-      if (!chosenStanceId) continue
-      const delivery = govPerformance[area.id]
-      if (typeof delivery === 'number' && delivery < 40) {
-        deliveryDrag += (40 - delivery) / 400
-      }
-    }
-  }
-
-  // 4b. Stalled policy lifecycle status feeds the same poll-drag mechanism (section 9):
-  // a stalled bill is treated like chronically low delivery on that policy area.
-  const policyLifecycle = G.policyLifecycle ?? {}
-  for (const areaId of Object.keys(policyLifecycle)) {
-    if (policyLifecycle[areaId]?.status === 'stalled') {
-      deliveryDrag += 0.1
-    }
-  }
-
-  // 5. Headline poll moves by the change in the weighted bloc average since the last
-  // recalculation, so direct poll effects (events, PMQs) stick instead of being overwritten.
-  let blocAverage = 0
-  for (const blocKey of BLOC_KEYS) {
-    blocAverage += (newBlocs[blocKey] ?? 0) * BLOC_WEIGHTS[blocKey]
-  }
-  const prevAverage = G.lastBlocAvg ?? blocAverage
-  const newPolls = clamp(polls + (blocAverage - prevAverage) - deliveryDrag, 3, 55)
-
-  return {
-    polls: newPolls,
-    govPolls: newGovPolls,
-    blocs: newBlocs,
-    lastBlocAvg: blocAverage
-  }
+  const average = weightedAverage(G.blocs)
+  const previous = G.lastBlocAvg ?? average
+  return { polls: clamp(G.polls + (average - previous), 3, 55), lastBlocAvg: average }
 }
 
-// Weekly "news cycle" gravity. Event and PMQs effects move the headline poll directly; without
-// a pull-back every start ratchets to the cap. Called once per week (not on every effect), it
-// drags the poll 3% of the way back toward its fundamentals: the starting poll plus whatever
-// the committed policies have lifted the blocs by.
+// One week of public opinion. Everything here is pulled gently back towards an anchor:
+// news fades, reputations settle, and nobody drifts to the cap by standing still.
 export function driftPolls(G) {
-  if (typeof G.pollBase !== 'number' || !G.blocBase) return G.polls
-  let base = 0
-  let now = 0
+  const { economy, inPower } = G
+  const policies = G.policies ?? {}
+  const pollBase = G.pollBase ?? G.polls
+  const blocBase = G.blocBase ?? G.blocs
+
+  // Voter groups move towards their starting level plus a capped lift from your pledges.
+  const scale = inPower ? 1.2 : 0.9
+  const blocs = { ...G.blocs }
   for (const k of BLOC_KEYS) {
-    base += (G.blocBase[k] ?? 0) * BLOC_WEIGHTS[k]
-    now += (G.blocs[k] ?? 0) * BLOC_WEIGHTS[k]
+    let lift = 0
+    for (const area of POLICY_AREAS) if (policies[area.id]) lift += (area.blocs[k] ?? 0) * scale
+    blocs[k] = clamp(pull(blocs[k] ?? 0, (blocBase[k] ?? 0) + Math.min(12, lift), 0.05), 0, 100)
   }
-  const anchor = G.pollBase + (now - base)
-  return clamp(G.polls + (anchor - G.polls) * 0.03, 3, 55)
+
+  // In government, weak delivery and stalled bills drag every week.
+  let drag = 0
+  if (inPower) {
+    for (const area of POLICY_AREAS) {
+      const delivery = G.govPerformance?.[area.id]
+      if (policies[area.id] && typeof delivery === 'number' && delivery < 40) drag += (40 - delivery) / 400
+    }
+  }
+  for (const bill of Object.values(G.policyLifecycle ?? {})) if (bill?.status === 'stalled') drag += 0.1
+
+  const moved = recalcPolls({ ...G, blocs })
+  const anchor = pollBase + (weightedAverage(blocs) - weightedAverage(blocBase))
+  const polls = clamp(pull(moved.polls, anchor, 0.05) - drag, 3, 55)
+
+  // The government is judged on the economy and loses some support to you as you rise.
+  const mood = (economy.growth > 1.5 ? 3 : economy.growth < 0 ? -4 : -1) - (economy.inflation > 5 ? 3 : 0)
+  const squeeze = Math.max(0, polls - pollBase) * 0.3
+  const recent = G.mediaHistory?.recent ?? []
+  const averageShare = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : 0
+  // Broadcasters balance airtime: a jump in your coverage earns the government some too.
+  const airtime = Math.max(0, (G.lastMediaShare ?? 0) - averageShare) * 0.05
+  const skew = airtime > 0 ? computePressCoverage({ favoursPlayer: true, magnitude: airtime }, PRESS_OUTLETS) : 0
+  const govAnchor = (G.govPollBase ?? 38) + mood - squeeze
+  const govPolls = clamp(pull(G.govPolls, govAnchor, 0.05) + (Math.random() - 0.5) * 0.8 + airtime - skew, 15, 55)
+
+  // Reputation and skills fade back if you stop working on them.
+  const settle = (value, base) => pull(value, base, 0.02)
+  const stats = { ...G.stats }
+  for (const k of Object.keys(stats)) stats[k] = settle(stats[k], G.statBase?.[k] ?? stats[k])
+
+  return {
+    polls,
+    govPolls,
+    blocs,
+    lastBlocAvg: moved.lastBlocAvg,
+    stats,
+    trust: settle(G.trust, G.trustBase ?? G.trust),
+    partyMorale: settle(G.partyMorale ?? 60, G.moraleBase ?? 60)
+  }
 }

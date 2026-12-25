@@ -3,7 +3,9 @@ import { persist } from 'zustand/middleware'
 import { applyEffect } from '../engine/effects'
 import { advanceEconomy, BOUNDS } from '../engine/economy'
 import { recalcPolls, driftPolls } from '../engine/polling'
+import { useConferenceStore } from './conferenceStore'
 import { applyWeeklyPlan } from '../engine/marketingPlan'
+import { selectCandidate } from '../engine/candidates'
 import { projectSeats, PLAYER_PARTY_ID, deriveOppositionStanding } from '../engine/seats'
 import { advancePolicyLifecycle } from '../engine/policyLifecycle'
 import { pushHansard } from '../engine/hansard'
@@ -403,7 +405,7 @@ function deriveInitials(name) {
 // archetype proportional to its starting poll share — it doesn't contest the safe
 // seats of the real establishment parties. This keeps the seats model internally
 // consistent with projectSeats' marginal-seat swing logic.
-function seedSeatsActual(startingPolls) {
+export function seedSeatsActual(startingPolls) {
   const counts = {}
   for (const seat of CONSTITUENCIES) {
     if (seat.lean === 'marginal') continue
@@ -500,6 +502,79 @@ function advanceDate(date) {
   return { year, month, week }
 }
 
+// Seat rolls use a fixed seed, so a marginal changes hands because the polls moved,
+// not because the dice were thrown again this week.
+function fixedRng() {
+  let a = 20250101
+  return () => {
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+export function computeSeatProjection(G) {
+  const playerShare = G.polls ?? 0
+  const govShare = G.govPolls ?? 0
+  const govId = G.governmentPartyId === 'labour' ? 'labour' : 'conservative'
+  const rivalId = govId === 'labour' ? 'conservative' : 'labour'
+  const shares = {
+    [PLAYER_PARTY_ID]: playerShare,
+    [govId]: govShare,
+    [rivalId]: playerShare * 0.3 + (100 - playerShare - govShare) * 0.5
+  }
+  const candidateModifiers = {}
+  for (const mp of G.mps ?? []) {
+    candidateModifiers[mp.constituencyId] = { charisma: mp.charisma ?? 50, localPopularity: mp.localPopularity ?? 50 }
+  }
+  return projectSeats(CONSTITUENCIES, shares, G.startType, candidateModifiers, fixedRng(), G.targetSeatIds ?? [])
+}
+
+// What a decision actually changed, for the result card.
+const RESULT_KEYS = ['polls', 'trust', 'partyMorale', 'funds']
+const RESULT_STATS = ['charisma', 'economics', 'media', 'party', 'vision']
+function diffState(before, after) {
+  const changes = []
+  for (const k of RESULT_KEYS) {
+    const d = (after?.[k] ?? 0) - (before?.[k] ?? 0)
+    if (Math.abs(d) >= (k === 'funds' ? 1 : 0.05)) changes.push({ key: k, delta: d })
+  }
+  for (const k of RESULT_STATS) {
+    const d = (after?.stats?.[k] ?? 0) - (before?.stats?.[k] ?? 0)
+    if (Math.abs(d) >= 0.05) changes.push({ key: k, delta: d })
+  }
+  return changes
+}
+
+// Fields added after the first saves existed.
+function upgradeSave(G, pendingEvents = []) {
+  if (!G) return G
+  const electionPending = pendingEvents.some((e) => e.id?.startsWith('general_election_'))
+  return {
+    ...G,
+    running: false,
+    blocBase: G.blocBase ?? { ...G.blocs },
+    pollBase: G.pollBase ?? G.polls,
+    govPollBase: G.govPollBase ?? 38,
+    trustBase: G.trustBase ?? G.trust,
+    moraleBase: G.moraleBase ?? 60,
+    statBase: G.statBase ?? { ...G.stats },
+    // An election card lost to a page refresh used to block every later election.
+    electionCalled: G.electionCalled && electionPending
+  }
+}
+
+const UI_DEFAULTS = {
+  pendingEvents: [],
+  pmqState: null,
+  lastResult: null,
+  autoPlayWanted: false,
+  ticker: null,
+  weeklyPlan: { media: 25, ground: 25, party: 25, fundraising: 25 },
+  mediaChannelMix: { social: 34, print: 33, broadcast: 33 }
+}
+
 export const useGameStore = create(
   persist(
     (set, get) => ({
@@ -507,6 +582,7 @@ export const useGameStore = create(
       pendingEvents: [],
       outcomeLog: [],
       activeTab: 'briefing',
+      lastResult: null,
       ticker: null,
       autoPlayWanted: false,
       pmqState: null,
@@ -550,12 +626,18 @@ export const useGameStore = create(
         // Section 7: seats model — seeded once, only perturbed by by-elections thereafter.
         base.blocBase = { ...base.blocs }
         base.pollBase = base.polls
+        base.govPollBase = base.govPolls
+        base.trustBase = base.trust
+        base.moraleBase = base.partyMorale
+        base.statBase = { ...base.stats }
         base.seatsActual = seedSeatsActual(base.polls)
         base.seatsProjected = { ...base.seatsActual }
         base.commonsEffectiveSize = computeCommonsEffectiveSize(base.seatsActual)
-        // Matches the same "Labour is the sitting government" assumption deriveOppositionStanding
-        // uses; updated to the actual winner whenever a general election resolves (F4).
-        base.governmentPartyId = 'labour'
+        // The cabinet in data/cast.js and the seat model both have the Conservatives in office;
+        // updated to the actual winner whenever a general election resolves (F4).
+        base.governmentPartyId = 'conservative'
+        base.seatsProjected = computeSeatProjection(base)
+        base.oppositionStanding = deriveOppositionStanding(base.seatsActual, PLAYER_PARTY_ID, base.governmentPartyId)
 
         // Section 9: MPs for the player's own party, derived from seatsActual.
         base.mps = seedMPs(base.seatsActual)
@@ -575,7 +657,12 @@ export const useGameStore = create(
         base.shadowCabinet = deepCopy(SHADOW_CABINET)
         base.lastShadowSpotlightAreaId = null
 
+        if (get().ticker) clearInterval(get().ticker)
+        useConferenceStore.getState().reset()
         set({
+          ticker: null,
+          autoPlayWanted: false,
+          lastResult: null,
           G: base,
           pendingEvents: [],
           outcomeLog: [],
@@ -682,7 +769,8 @@ export const useGameStore = create(
       advanceWeek: () => {
         const G = get().G
         if (!G) return
-        if (get().pendingEvents.length > 0) return
+        if (get().pendingEvents.length > 0 || G.gameOver || useConferenceStore.getState().open) return
+        set({ lastResult: null })
 
         // E1: snapshot the current (pre-advance) state at the start of the tick so every
         // advanced week yields exactly one snapshot regardless of early-return triggers.
@@ -794,6 +882,9 @@ export const useGameStore = create(
         const planDelta = applyWeeklyPlan(next, weeklyPlan, clampedBudget, next.mediaHistory, mediaChannelMix)
         next = { ...next, ...planDelta }
 
+        // Weekly drift happens every week, including weeks a trigger below cuts short.
+        next = { ...next, ...driftPolls(next) }
+
         set({ G: next })
 
         // 4b. Reaction-chain check: materialize any scheduled reactions due this week.
@@ -801,7 +892,7 @@ export const useGameStore = create(
         if (dueReactions.length > 0) {
           const remaining = (next.scheduledReactions ?? []).filter((r) => r.triggerWeek > next.weeksElapsed)
           const materialized = dueReactions
-            .map((r) => EVENTS.find((e) => e.id === r.payload?.eventId))
+            .map((r) => [...EVENTS, ...TRADE_EVENTS, ...CYBER_EVENTS].find((e) => e.id === r.payload?.eventId))
             .filter(Boolean)
           set({
             pendingEvents: [...get().pendingEvents, ...materialized],
@@ -810,12 +901,11 @@ export const useGameStore = create(
           return
         }
 
-        // 5. October conference trigger.
-        if (next.date.month === 10 && next.date.week === 0 && next.date.year !== next.lastConfYear) {
-          import('./conferenceStore').then(({ useConferenceStore }) => {
-            useConferenceStore.getState().openConference(next.year)
-          })
+        // 5. Conference trigger. Any week in October or November counts, so another event
+        // landing in the first week of October cannot cancel the whole conference.
+        if ((next.date.month === 10 || next.date.month === 11) && next.date.year !== next.lastConfYear) {
           set({ G: { ...next, running: false } })
+          useConferenceStore.getState().openConference(next.date.year)
           return
         }
 
@@ -827,7 +917,7 @@ export const useGameStore = create(
         }
 
         // 7. Local election trigger.
-        if (next.date.month === 4 && next.date.week === 0 && next.weeksElapsed - next.localElecWeek > 40) {
+        if ((next.date.month === 4 || next.date.month === 5) && next.weeksElapsed - next.localElecWeek > 40 - (next.localElecWeek === 0 ? 40 : 0)) {
           const localEvent = EVENTS.find((e) => e.isLocalElection)
           if (localEvent) {
             get().queueEvent(localEvent.id)
@@ -868,7 +958,7 @@ export const useGameStore = create(
         if (next.inPower) {
           const lowDelivery = Object.values(next.govPerformance).some((d) => d < 35)
           if (lowDelivery && Math.random() < 0.15) {
-            const crisisEvents = EVENTS.filter((e) => !e.isLocalElection && !STRATEGY_MOMENT_IDS.includes(e.id) && (!e.econPrecondition || e.econPrecondition(next.economy)))
+            const crisisEvents = EVENTS.filter((e) => !e.isLocalElection && e.tag !== 'FOLLOW-UP' && !STRATEGY_MOMENT_IDS.includes(e.id) && (!e.econPrecondition || e.econPrecondition(next.economy)))
             const pick = pickPreferringUnused(crisisEvents, next.usedEventIds)
             get().queueEvent(pick.id)
             set({ G: { ...get().G, running: false } })
@@ -1132,7 +1222,7 @@ export const useGameStore = create(
 
         // 9. Periodic random event.
         if (next.weeksElapsed % 8 === 0) {
-          const candidates = EVENTS.filter((e) => !e.isLocalElection && !STRATEGY_MOMENT_IDS.includes(e.id) && (!e.econPrecondition || e.econPrecondition(next.economy)))
+          const candidates = EVENTS.filter((e) => !e.isLocalElection && e.tag !== 'FOLLOW-UP' && !STRATEGY_MOMENT_IDS.includes(e.id) && (!e.econPrecondition || e.econPrecondition(next.economy)))
           const pick = pickPreferringUnused(candidates, next.usedEventIds)
           get().queueEvent(pick.id)
           set({ G: { ...get().G, running: false } })
@@ -1351,27 +1441,8 @@ export const useGameStore = create(
         // 9f. Recompute live seat projection from current poll standing (notional/live).
         {
           const cur = get().G
-          const playerShare = cur.polls ?? 0
-          const govShare = cur.govPolls ?? 0
-          const labShare = cur.inPower ? govShare : playerShare * 0.3 + (100 - playerShare - govShare) * 0.5
-          const conShare = cur.inPower ? playerShare * 0.3 + (100 - playerShare - govShare) * 0.5 : govShare
-          const partyPollShares = {
-            [PLAYER_PARTY_ID]: playerShare,
-            labour: labShare,
-            conservative: conShare
-          }
-          // Build candidate modifiers map: each MP's constituency ID -> {charisma, localPopularity}
-          const candidateModifiers = {}
-          if (cur.mps && Array.isArray(cur.mps)) {
-            for (const mp of cur.mps) {
-              candidateModifiers[mp.constituencyId] = {
-                charisma: mp.charisma ?? 50,
-                localPopularity: mp.localPopularity ?? 50
-              }
-            }
-          }
-          const seatsProjected = projectSeats(CONSTITUENCIES, partyPollShares, cur.startType, candidateModifiers, Math.random, cur.targetSeatIds ?? [])
-          const oppositionStanding = deriveOppositionStanding(cur.seatsActual, PLAYER_PARTY_ID)
+          const seatsProjected = computeSeatProjection(cur)
+          const oppositionStanding = deriveOppositionStanding(cur.seatsActual, PLAYER_PARTY_ID, cur.governmentPartyId)
           set({ G: { ...cur, seatsProjected, oppositionStanding } })
         }
 
@@ -1535,21 +1606,33 @@ export const useGameStore = create(
         }
 
         // 10. recalcPolls (after transmission + pending effects so polls reflect bloc/economy changes).
-        const driftedG = { ...get().G, polls: driftPolls(get().G) }
-        const pollDelta = recalcPolls(driftedG)
-        set({ G: { ...driftedG, ...pollDelta } })
+        set({ G: { ...get().G, ...recalcPolls(get().G) } })
       },
 
+      // The ticker is the single source of truth for "is time running". G.running gets
+      // cleared by background events, which used to leave the button saying Play while
+      // the clock carried on, with no way to stop it.
       togglePlay: () => {
         const { G, ticker } = get()
         if (!G) return
-        if (G.running) {
-          if (ticker) clearInterval(ticker)
+        if (ticker) {
+          clearInterval(ticker)
           set({ G: { ...G, running: false }, ticker: null, autoPlayWanted: false })
         } else {
           get().startTicker()
           set({ autoPlayWanted: true })
         }
+      },
+
+      dismissResult: () => set({ lastResult: null }),
+
+      // Back to the start screen. The game in progress is kept as the "last session" save.
+      quitToMenu: () => {
+        const { ticker, G } = get()
+        if (ticker) clearInterval(ticker)
+        if (G && !G.gameOver) get().saveToSlot(0)
+        useConferenceStore.getState().reset()
+        set({ ...UI_DEFAULTS, G: null, outcomeLog: [], activeTab: 'briefing' })
       },
 
       // Starts the auto-advance interval. Factored out of togglePlay so that
@@ -1561,9 +1644,9 @@ export const useGameStore = create(
         if (!G || ticker) return
         const id = setInterval(() => {
           const state = get()
-          if (state.pendingEvents.length > 0) {
+          if (!state.G || state.G.gameOver || state.pendingEvents.length > 0 || useConferenceStore.getState().open) {
             clearInterval(id)
-            set({ ticker: null, G: { ...state.G, running: false } })
+            set({ ticker: null, G: state.G ? { ...state.G, running: false } : null })
             return
           }
           state.advanceWeek()
@@ -1576,7 +1659,7 @@ export const useGameStore = create(
       // ticker now that there's nothing left to resolve.
       resumeAutoPlayIfWanted: () => {
         const { G, pendingEvents, autoPlayWanted, ticker } = get()
-        if (!G || !autoPlayWanted || pendingEvents.length > 0) return
+        if (!G || G.gameOver || !autoPlayWanted || pendingEvents.length > 0 || useConferenceStore.getState().open) return
         if (ticker) {
           // The old interval from before the pause is still alive (it only notices
           // a pause on its own next 1500ms tick) — it'll keep advancing weeks fine,
@@ -1589,11 +1672,12 @@ export const useGameStore = create(
       },
 
       resolveEvent: (eventId, choiceIdx) => {
-        const { pendingEvents, outcomeLog } = get()
-        const event = pendingEvents.find((e) => e.id === eventId)
+        const event = get().pendingEvents.find((e) => e.id === eventId)
         if (!event) return
         const choice = event.choices[choiceIdx]
         if (!choice) return
+        const before = get().G
+        const logStart = get().outcomeLog.length
 
         get().applyEff(choice.effect)
 
@@ -1613,13 +1697,7 @@ export const useGameStore = create(
         // Shadow Cabinet manifesto suggestion: accepting it actually changes the
         // committed stance for that policy area, same as choosePolicy would.
         if (choice.isManifestoSuggestion) {
-          const G = get().G
-          if (G) {
-            const newPolicies = { ...G.policies, [choice.manifestoAreaId]: choice.manifestoStanceId }
-            const merged = { ...G, policies: newPolicies }
-            const pollDelta = recalcPolls(merged)
-            set({ G: { ...merged, ...pollDelta } })
-          }
+          get().choosePolicy(choice.manifestoAreaId, choice.manifestoStanceId)
         }
 
         // TV kickoff: attending yourself on an audience/interview-format show starts
@@ -1789,14 +1867,20 @@ export const useGameStore = create(
             const seatName = seat?.name ?? event.constituencyId
             const playerShare = G.polls ?? 0
             const govShare = G.govPolls ?? 0
-            const winner = playerShare >= govShare ? PLAYER_PARTY_ID : (G.inPower ? 'conservative' : 'labour')
-            const loser = winner === PLAYER_PARTY_ID ? (G.inPower ? 'conservative' : 'labour') : PLAYER_PARTY_ID
+            const winner = playerShare >= govShare ? PLAYER_PARTY_ID : (G.governmentPartyId ?? 'conservative')
             const winnerName = winner === PLAYER_PARTY_ID ? G.party : (PARTIES.find((p) => p.id === winner)?.name ?? winner)
             const newSeatsActual = { ...G.seatsActual }
-            newSeatsActual[loser] = Math.max(0, (newSeatsActual[loser] ?? 0) - 1)
-            newSeatsActual[winner] = (newSeatsActual[winner] ?? 0) + 1
-            const newMps = G.mps.filter((mp) => mp.constituencyId !== event.constituencyId)
             const won = winner === PLAYER_PARTY_ID
+            // The seat was yours to start with, so holding it changes nothing.
+            if (!won) {
+              newSeatsActual[PLAYER_PARTY_ID] = Math.max(0, (newSeatsActual[PLAYER_PARTY_ID] ?? 0) - 1)
+              newSeatsActual[winner] = (newSeatsActual[winner] ?? 0) + 1
+            }
+            const newMps = G.mps.filter((mp) => mp.constituencyId !== event.constituencyId)
+            if (won) {
+              const candidate = selectCandidate()
+              newMps.push({ constituencyId: event.constituencyId, name: `MP for ${seatName}`, charisma: candidate.charisma, localPopularity: candidate.localPopularity, loyalty: candidate.loyalty, scandalRisk: candidate.scandalRisk })
+            }
             const resultSummary = won
               ? `By-election result: your party HOLDS ${seatName}.`
               : `By-election result: ${seatName} is WON BY ${winnerName} — your party loses the seat.`
@@ -1885,10 +1969,8 @@ export const useGameStore = create(
           const G = get().G
           if (G) {
             // Snapshot current seatsProjected as the election result
-            const newSeatsActual = { ...G.seatsProjected }
+            const newSeatsActual = computeSeatProjection(G)
             const playerNewSeats = newSeatsActual[PLAYER_PARTY_ID] ?? 0
-            const officialsStanding = deriveOppositionStanding(newSeatsActual, PLAYER_PARTY_ID)
-
             // Build simple result narration
             let winnerName = ''
             let winnerPartyId = ''
@@ -1902,7 +1984,8 @@ export const useGameStore = create(
                 winnerName = party ? party.name : partyId
               }
             }
-            const resultSummary = `General election result: ${winnerName} returns with ${winnerSeats} seats. Your party holds ${playerNewSeats} seats (Opposition standing: ${officialsStanding}).`
+            const officialsStanding = deriveOppositionStanding(newSeatsActual, PLAYER_PARTY_ID, winnerPartyId)
+            const resultSummary = `General election result: ${winnerName} is the largest party with ${winnerSeats} seats. ${G.party} wins ${playerNewSeats}.`
 
             // King's Speech: the new government sets out its legislative programme,
             // themed off the winning party's leanIdeology (0=left, 100=right) so each
@@ -1928,6 +2011,17 @@ export const useGameStore = create(
               mps: newMps,
               parliamentFirstSatWeek: G.weeksElapsed,
               electionCalled: false,
+              lastElection: {
+                year: G.date.year,
+                seats: newSeatsActual,
+                previous: G.seatsActual,
+                share: G.polls,
+                govShare: G.govPolls,
+                winnerName,
+                winnerPartyId,
+                standing: officialsStanding,
+                seen: false
+              },
               mpcWeek: 0,
               budgetWeek: 0,
               oppositionStanding: officialsStanding,
@@ -2002,10 +2096,20 @@ export const useGameStore = create(
           }
         }
 
-        const remaining = pendingEvents.filter((e) => e.id !== eventId)
+        // Read the queue and log fresh: the branches above may have added a follow-on card
+        // (the next TV question, the King's Speech) or a result line of their own.
+        const ownLog = choice.outcomeTxt ? [{ id: eventId, text: choice.outcomeTxt, type: choice.outcome }] : []
+        const outcomeLog = [...get().outcomeLog, ...ownLog]
+        const newLines = outcomeLog.slice(logStart)
         set({
-          pendingEvents: remaining,
-          outcomeLog: [...outcomeLog, { id: eventId, text: choice.outcomeTxt, type: choice.outcome }]
+          pendingEvents: get().pendingEvents.filter((e) => e.id !== eventId),
+          outcomeLog,
+          lastResult: {
+            title: event.title,
+            choice: choice.text,
+            lines: newLines.map((l) => l.text),
+            changes: diffState(before, get().G)
+          }
         })
         get().resumeAutoPlayIfWanted()
       },
@@ -2018,7 +2122,11 @@ export const useGameStore = create(
         if (G.inPower && newGovPerformance[areaId] === undefined) {
           newGovPerformance[areaId] = 50
         }
-        const merged = { ...G, policies: newPolicies, govPerformance: newGovPerformance }
+        // Pledges move you along the left-right line. Swapping one undoes the old shift first.
+        const oppStances = POLICY_AREAS.find((p) => p.id === areaId)?.oppStances ?? []
+        const shiftOf = (id) => oppStances.find((x) => x.id === id)?.ideologyShift ?? 0
+        const ideology = clamp((G.ideology ?? 50) + (shiftOf(stanceId) - shiftOf(G.policies[areaId])) * 0.5, 5, 95)
+        const merged = { ...G, ideology, policies: newPolicies, govPerformance: newGovPerformance }
         const pollDelta = recalcPolls(merged)
         set({ G: { ...merged, ...pollDelta } })
 
@@ -2098,6 +2206,12 @@ export const useGameStore = create(
         set({ G: merged })
       },
 
+      closeElectionResult: () => {
+        const G = get().G
+        if (!G?.lastElection) return
+        set({ G: { ...G, lastElection: { ...G.lastElection, seen: true } } })
+      },
+
       setTab: (tab) => set({ activeTab: tab }),
 
       queueEvent: (eventId) => {
@@ -2141,7 +2255,7 @@ export const useGameStore = create(
           choices: []
         }
         set({
-          pmqState: { session, exchangeIdx: 0, history: [] },
+          pmqState: { session, exchangeIdx: 0, history: [], before: { polls: G.polls, trust: G.trust, partyMorale: G.partyMorale, funds: G.funds, stats: G.stats } },
           pendingEvents: [...get().pendingEvents, sentinel]
         })
       },
@@ -2177,6 +2291,12 @@ export const useGameStore = create(
           const G = get().G
           set({
             pmqState: null,
+            lastResult: {
+              title: `PMQs: ${pmqState.session.topic}`,
+              choice: null,
+              lines: [`Final exchange. You: "${choice.text}" The PM: "${choice.pmResponse}"`],
+              changes: diffState(pmqState.before, G)
+            },
             pendingEvents: get().pendingEvents.filter((e) => e.id !== 'pmq_sentinel'),
             outcomeLog: [...get().outcomeLog, { id: 'pmq', text: 'PMQs concluded.', type: 'neutral' }],
             G: G
@@ -2200,43 +2320,53 @@ export const useGameStore = create(
 
       // Section 11: explicit save slots, separate from the always-on zustand persist
       // autosave key ('mandate-save-v2'). Same {G, outcomeLog} shape as partialize below.
+      // Slot 0 is written automatically when you leave a game; 1 to 5 are yours.
       saveToSlot: (n) => {
-        const { G, outcomeLog } = get()
-        if (!G) return
-        const payload = JSON.stringify({ G, outcomeLog })
-        localStorage.setItem(`mandate-save-v2-slot-${n}`, payload)
+        const { G, outcomeLog, pendingEvents, pmqState, weeklyPlan, weeklyBudget, mediaChannelMix } = get()
+        if (!G) return false
+        try {
+          localStorage.setItem(
+            `mandate-save-v2-slot-${n}`,
+            JSON.stringify({ G, outcomeLog, pendingEvents, pmqState, weeklyPlan, weeklyBudget, mediaChannelMix })
+          )
+          return true
+        } catch {
+          return false
+        }
       },
 
       loadFromSlot: (n) => {
-        const raw = localStorage.getItem(`mandate-save-v2-slot-${n}`)
-        if (!raw) return
         try {
-          const { G, outcomeLog } = JSON.parse(raw)
+          const saved = JSON.parse(localStorage.getItem(`mandate-save-v2-slot-${n}`))
+          if (!saved?.G) return
+          if (get().ticker) clearInterval(get().ticker)
+          useConferenceStore.getState().reset()
           set({
-            G: { ...G, running: false },
-            outcomeLog: outcomeLog ?? [],
-            pendingEvents: [],
-            activeTab: 'briefing',
-            pmqState: null,
-            weeklyPlan: { ...DEFAULT_PLAN },
-            weeklyBudget: Math.min(25000, Math.round((G?.funds ?? 0) * 0.02))
+            ...UI_DEFAULTS,
+            weeklyBudget: Math.min(25000, Math.round((saved.G.funds ?? 0) * 0.02)),
+            ...saved,
+            G: upgradeSave(saved.G, saved.pendingEvents),
+            outcomeLog: saved.outcomeLog ?? [],
+            activeTab: 'briefing'
           })
         } catch {
-          // Corrupt slot data — ignore.
+          // Unreadable save: leave the current screen as it is.
         }
       },
 
       listSlots: () => {
         const slots = []
-        for (let n = 1; n <= 5; n++) {
-          const raw = localStorage.getItem(`mandate-save-v2-slot-${n}`)
-          if (!raw) continue
+        for (let n = 0; n <= 5; n++) {
           try {
+            const raw = localStorage.getItem(`mandate-save-v2-slot-${n}`)
+            if (!raw) continue
             const { G } = JSON.parse(raw)
             if (G) {
               slots.push({
                 slot: n,
                 party: G.party,
+                partyColor: G.partyColor,
+                polls: G.polls,
                 leaderName: G.leaderName,
                 date: G.date
               })
@@ -2250,12 +2380,18 @@ export const useGameStore = create(
     }),
     {
       name: 'mandate-save-v11',
-      partialize: (state) => ({ G: state.G, outcomeLog: state.outcomeLog }),
+      partialize: (state) => ({
+        G: state.G,
+        outcomeLog: state.outcomeLog,
+        pendingEvents: state.pendingEvents,
+        pmqState: state.pmqState,
+        weeklyPlan: state.weeklyPlan,
+        weeklyBudget: state.weeklyBudget,
+        mediaChannelMix: state.mediaChannelMix
+      }),
       merge: (persistedState, currentState) => {
         const merged = { ...currentState, ...persistedState }
-        if (merged.G) {
-          merged.G = { ...merged.G, running: false, blocBase: merged.G.blocBase ?? { ...merged.G.blocs }, pollBase: merged.G.pollBase ?? merged.G.polls }
-        }
+        merged.G = upgradeSave(merged.G, merged.pendingEvents)
         return merged
       }
     }

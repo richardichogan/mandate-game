@@ -76,13 +76,8 @@ export const PLAYER_PARTY_ID = 'player'
 
 // Derives opposition standing tier: 'official' | 'third_party' | 'minor'.
 // Rank the player's party by seat count among all non-government opposition parties.
-// Treat Labour as the government baseline (largest establishment party post-2024).
 // Pure function, read-only against seatsActual.
-export function deriveOppositionStanding(seatsActual, playerPartyId) {
-  // Identify the government party: Labour is the sitting government post-2024.
-  // Future: could parameterize this, but currently static.
-  const governmentParty = 'labour'
-
+export function deriveOppositionStanding(seatsActual, playerPartyId, governmentParty = 'conservative') {
   // Build opposition list: all parties except government, ranked by seat count descending.
   const opposition = []
   for (const [partyId, seats] of Object.entries(seatsActual || {})) {
@@ -123,7 +118,6 @@ export function projectSeats(constituencies, partyPollShares, startType, candida
 
   for (const seat of constituencies) {
     let winner = LEAN_TO_PARTY[seat.lean]
-    let seatSwingModifier = affinity[seat.lean] || 1.0
 
     if (seat.lean === 'marginal') {
       const labShare = partyPollShares.labour ?? 0
@@ -131,10 +125,10 @@ export function projectSeats(constituencies, partyPollShares, startType, candida
       const playerShare = partyPollShares[PLAYER_PARTY_ID] ?? 0
 
       // Personal-vote modifier for the player's candidate in this seat
-      let playerModifier = 1.0
+      let playerModifier = affinity.marginal ?? 1.0
       if (seat.id && candidateModifiers[seat.id]) {
         const mod = candidateModifiers[seat.id]
-        playerModifier = 1.0 + ((mod.charisma + mod.localPopularity - 100) / 100) * 0.08
+        playerModifier *= 1.0 + ((mod.charisma + mod.localPopularity - 100) / 100) * 0.08
       }
       // Strategic targeting: concentrating campaign resources (canvassing, leaflets,
       // candidate visits) on a chosen seat gives it a real, bounded boost beyond the
@@ -157,11 +151,6 @@ export function projectSeats(constituencies, partyPollShares, startType, candida
     }
 
     if (!winner) continue
-    // Apply affinity multiplier: stronger player presence in targeted archetypes
-    if (winner === PLAYER_PARTY_ID && seatSwingModifier !== 1.0) {
-      // The affinity affects the effective share slightly; for simplicity, we've already
-      // applied it via playerModifier in marginals. For safe seats, just note the multiplier.
-    }
     counts[winner] = (counts[winner] ?? 0) + 1
   }
 
