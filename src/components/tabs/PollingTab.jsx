@@ -31,7 +31,7 @@ export default function PollingTab() {
       <Section title="The race">
         <TrendChart unit="%" series={[
           { label: 'You', short: 'You', color: G.partyColor, data: getSeries(G.history, 'polls', 104) },
-          { label: G.inPower ? 'Opposition' : 'Government', short: G.inPower ? 'Opp' : 'Gov', color: 'var(--muted)', data: getSeries(G.history, 'govPolls', 104) }
+          { label: 'Main rival', short: 'Rival', color: 'var(--muted)', data: getSeries(G.history, 'govPolls', 104) }
         ]} />
       </Section>
       <Section title="The Commons">
